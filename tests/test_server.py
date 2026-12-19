@@ -349,6 +349,55 @@ class ServerSmokeTests(unittest.TestCase):
         with error.exception:
             self.assertIn("between 1 and 200", json.load(error.exception)["error"])
 
+    def test_kafka_dashboard_summary_includes_live_consumer_diagnostics(self):
+        class Connection:
+            @staticmethod
+            def execute(query, _params):
+                if "FROM kafka_events" in query:
+                    return SimpleNamespace(fetchone=lambda: {
+                        "count": 3, "latest": "2026-01-02T00:00:00Z"})
+                return SimpleNamespace(fetchone=lambda: {
+                    "count": 1, "latest": "2026-01-02T00:01:00Z"})
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        consumer_status = {
+            "status": "configured", "topic": "sample.events", "running": True,
+            "connection_state": "reconnecting", "received": 4, "processed": 3,
+            "failed": 1, "duplicates": 2, "last_error": "Broker unavailable",
+        }
+        with patch.object(app.database, "connection", return_value=Connection()):
+            summary = app.kafka_summary(consumer_status)
+        self.assertEqual(summary["connection_state"], "reconnecting")
+        self.assertEqual(summary["accepted"], 3)
+        self.assertEqual(summary["rejected"], 1)
+        self.assertEqual(summary["received"], 4)
+        self.assertEqual(summary["processed"], 3)
+        self.assertEqual(summary["failed"], 1)
+        self.assertEqual(summary["duplicates"], 2)
+        self.assertEqual(summary["last_error"], "Broker unavailable")
+        self.assertEqual(summary["latest_activity"], "2026-01-02T00:01:00Z")
+
+    def test_sample_kafka_publish_api_returns_published_count(self):
+        with patch.object(app.kafka_connector, "validate_configuration", return_value={
+                "brokers": "127.0.0.1:19092", "topic": "sample.events"}), \
+                patch.object(app.sample_demos, "sample_path", return_value=Path("events.jsonl")), \
+                patch("tools.publish_sample_events.publish", return_value=10) as publish:
+            request = Request(
+                self.base_url + "/api/sample-data/run",
+                data=json.dumps({"mode": "kafka_publish", "limit": 10}).encode(),
+                headers={"Content-Type": "application/json"}, method="POST")
+            with urlopen(request, timeout=2) as response:
+                body = json.load(response)
+        self.assertEqual(body, {
+            "published": 10, "topic": "sample.events", "brokers": "127.0.0.1:19092"})
+        publish.assert_called_once_with(Path("events.jsonl"), "127.0.0.1:19092",
+                                        "sample.events", 10)
+
     def test_dashboard_views_omit_technical_details(self):
         def request(path):
             with urlopen(self.base_url + path, timeout=8) as response:

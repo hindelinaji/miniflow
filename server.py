@@ -204,7 +204,10 @@ def kafka_summary(status):
     latest = max(filter(None, (accepted["latest"], rejected["latest"])), default=None)
     return {"status": status["status"], "running": status.get("running", False),
             "connection_state": status.get("connection_state", "stopped"),
-            "accepted": accepted["count"], "rejected": rejected["count"], "latest_activity": latest}
+            "accepted": accepted["count"], "rejected": rejected["count"], "latest_activity": latest,
+            "received": status.get("received", 0), "processed": status.get("processed", 0),
+            "failed": status.get("failed", 0), "duplicates": status.get("duplicates", 0),
+            "last_error": status.get("last_error")}
 
 
 def auto_dispatch_loop():

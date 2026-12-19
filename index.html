@@ -194,14 +194,19 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
 <section id="metrics" class="page"><div class="page-title"><h1>Monitoring</h1></div><div class="section"><div class="table-wrap"><table id="metricsTable"></table></div></div></section>
 <section id="logs" class="page"><div class="page-title"><h1>Task logs</h1><div class="actions"><a href="/api/export/logs" download="miniflow-task-logs.csv"><button>Download task logs CSV</button></a></div></div><div class="section"><div class="table-wrap"><table id="logsTable"></table></div></div></section>
 <section id="registry" class="page"><div class="page-title"><h1>Pipeline registry</h1></div><div class="section"><div class="table-wrap"><table id="registryTable"></table></div></div></section>
-<section id="kafka" class="page"><div class="page-title"><h1>Kafka</h1></div><div class="section"><h2>Consumer</h2><div class="section-body"><div class="actions"><button id="kafkaStart" class="primary" onclick="startKafka()" disabled>Start consumer</button><button id="kafkaStop" onclick="stopKafka()" disabled>Stop consumer</button></div><div id="kafkaDetails" role="status">Loading Kafka status…</div></div></div></section>
+<section id="kafka" class="page"><div class="page-title"><h1>Kafka</h1></div><div class="section"><h2>Consumer</h2><div class="section-body">
+<p class="muted">Starting the consumer only listens for Kafka messages. To verify it, start the consumer and publish sample events below, or send messages from your own producer.</p>
+<div class="actions"><button id="kafkaStart" class="primary" onclick="startKafka()" disabled>Start consumer</button><button id="kafkaStop" onclick="stopKafka()" disabled>Stop consumer</button><button id="kafkaPublish" onclick="publishKafkaSample()" disabled>Publish sample events</button></div>
+<div id="kafkaDetails" role="status">Loading Kafka status…</div>
+<div class="table-wrap"><table id="kafkaEventsTable"></table></div>
+</div></div></section>
 <section id="quarantine" class="page"><div class="page-title"><h1>Quarantine</h1></div><div class="section"><div class="table-wrap"><table id="quarantineTable"></table></div></div></section>
 </main>
 </div></div>
 <div id="toast" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none"></div>
 <script>
 let workflowKind="all",refreshing=false,activePage="dashboard";
-let stateData=null,selectedRun=null,selectedTask=null,activeDataset=null,datasetRunId=null,datasetIngestStarting=false;
+let stateData=null,selectedRun=null,selectedTask=null,activeDataset=null,datasetRunId=null,datasetIngestStarting=false,kafkaPublishing=false;
 let sampleCatalog=[],workflowDatasets=[],preferredWorkflowDataset='',openDatasetPipeline=false;
 let batchStarting=false;
 let datasetSelection=0,runDetailRequest=0,startingFeed=false;
@@ -965,7 +970,11 @@ async function loadExecutionLogs(){
   (result.logs.map(log=>'<tr><td>'+esc(log.ts)+'</td><td>'+esc(log.level)+'</td><td>'+esc(log.task)+'</td><td>'+log.run_id+'</td><td>'+esc(log.msg)+'</td></tr>').join('')||'<tr><td colspan="5">No task logs yet.</td></tr>');
 }
 const kafkaStatusLabels={disabled:'Kafka is disabled.',missing_brokers:'Kafka connection is unconfigured.',
- client_unavailable:'The Kafka client is unavailable.',connecting:'Connecting',connected:'Running',reconnecting:'Reconnecting',stopped:'Stopped'};
+ client_unavailable:'The Kafka client is unavailable.',connecting:'Connecting to the broker…',
+ connected:'Connected and listening for messages.',reconnecting:'Reconnecting to the broker…',stopped:'Stopped'};
+const kafkaStatusHelp={disabled:'Set MINIFLOW_KAFKA_ENABLED=1 and restart MiniFlow.',
+ missing_brokers:'Set MINIFLOW_KAFKA_BROKERS to the broker address and restart MiniFlow.',
+ client_unavailable:'Install the optional client with: python -m pip install -r requirements-kafka.txt'};
 function quarantineReason(value){
  try{const reasons=JSON.parse(value);if(Array.isArray(reasons))return reasons.join(' · ')}catch{}
  return value||'Validation failed';
@@ -977,9 +986,22 @@ async function loadManagementPage(){
   const status=configured?(result.running?result.connection_state:'stopped'):result.status;
   $('kafkaStart').disabled=!configured||result.running;
   $('kafkaStop').disabled=!result.running;
-  $('kafkaDetails').innerHTML='<p>'+esc(kafkaStatusLabels[status]||'Kafka is unavailable.')+
-   '</p><p>Accepted '+result.accepted.toLocaleString()+' · Rejected '+result.rejected.toLocaleString()+
-   '</p><p>Latest activity '+esc(result.latest_activity||'—')+'</p>';
+  $('kafkaPublish').disabled=!configured||kafkaPublishing;
+  const received=Number(result.received||0),accepted=Number(result.accepted||0),rejected=Number(result.rejected||0);
+  const idle=received===0&&accepted===0&&rejected===0;
+  $('kafkaDetails').innerHTML='<p>'+esc(kafkaStatusLabels[status]||'Kafka is unavailable.')+'</p>'+
+   (kafkaStatusHelp[result.status]?'<p class="muted">'+esc(kafkaStatusHelp[result.status])+'</p>':'')+
+   '<p>Consumer received '+received.toLocaleString()+' · Accepted '+accepted.toLocaleString()+
+   ' · Rejected '+rejected.toLocaleString()+' · Duplicates '+Number(result.duplicates||0).toLocaleString()+'</p>'+
+   '<p>Latest activity '+esc(result.latest_activity||'—')+'</p>'+
+   (idle&&result.running?'<p class="muted">No messages received yet. Publish sample events or check your producer, topic, and broker settings.</p>':'')+
+   (result.last_error?'<p role="alert">Kafka error: '+esc(result.last_error)+'</p>':'');
+  const events=await api('/api/kafka/events?limit=10');
+  $('kafkaEventsTable').innerHTML='<tr><th>Topic</th><th>Partition</th><th>Offset</th><th>Event</th><th>Processed</th></tr>'+
+   ((events.events||[]).map(item=>'<tr><td>'+esc(item.topic)+'</td><td>'+esc(item.partition_id)+'</td><td>'+
+    esc(item.source_offset)+'</td><td><code>'+esc(JSON.stringify(item.event))+'</code></td><td>'+
+    esc(item.processed_at)+'</td></tr>').join('')||
+    '<tr><td colspan="5" class="empty">No accepted Kafka events yet.</td></tr>');
  }
  if(activePage==='quarantine'){
   const result=await api('/api/quarantine?view=dashboard');
@@ -988,12 +1010,21 @@ async function loadManagementPage(){
  }
 }
 async function startKafka(){
- try{await api('/api/kafka/start',{method:'POST',body:'{}'});toast('Kafka consumer started');await loadManagementPage()}
- catch{toast('Could not start the Kafka consumer. Check its status and try again.')}
+ try{await api('/api/kafka/start',{method:'POST',body:'{}'});toast('Kafka consumer started; it is now listening for messages.');await loadManagementPage()}
+ catch(error){toast(error.message)}
 }
 async function stopKafka(){
- try{await api('/api/kafka/stop',{method:'POST',body:'{}'});await loadManagementPage()}
- catch{toast('Could not stop the Kafka consumer. Check its status and try again.')}
+ try{await api('/api/kafka/stop',{method:'POST',body:'{}'});toast('Kafka consumer stopped.');await loadManagementPage()}
+ catch(error){toast(error.message)}
+}
+async function publishKafkaSample(){
+ kafkaPublishing=true;
+ $('kafkaPublish').disabled=true;
+ try{
+  const result=await api('/api/sample-data/run',{method:'POST',body:JSON.stringify({mode:'kafka_publish',limit:10})});
+  toast('Published '+result.published+' sample event(s) to '+result.topic+'.');
+ }catch(error){toast(error.message)}
+ finally{kafkaPublishing=false;if(activePage==='kafka')loadManagementPage().catch(error=>toast(error.message))}
 }
 async function loadBatch(){
  const result=await api('/api/batch/pipelines');
