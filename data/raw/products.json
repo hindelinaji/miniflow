@@ -1,0 +1,58 @@
+[
+  {
+    "product_id": "P0001",
+    "product_name": "Sample Analytics 1",
+    "category": "analytics",
+    "unit_price": 9.99,
+    "stock_quantity": 20
+  },
+  {
+    "product_id": "P0002",
+    "product_name": "Sample Storage 2",
+    "category": "storage",
+    "unit_price": 17.49,
+    "stock_quantity": 31
+  },
+  {
+    "product_id": "P0003",
+    "product_name": "Sample Compute 3",
+    "category": "compute",
+    "unit_price": 24.99,
+    "stock_quantity": 42
+  },
+  {
+    "product_id": "P0004",
+    "product_name": "Sample Security 4",
+    "category": "security",
+    "unit_price": 32.49,
+    "stock_quantity": 53
+  },
+  {
+    "product_id": "P0005",
+    "product_name": "Sample Analytics 5",
+    "category": "analytics",
+    "unit_price": 39.99,
+    "stock_quantity": 64
+  },
+  {
+    "product_id": "P0006",
+    "product_name": "Sample Storage 6",
+    "category": "storage",
+    "unit_price": 47.49,
+    "stock_quantity": 75
+  },
+  {
+    "product_id": "P0007",
+    "product_name": "Sample Compute 7",
+    "category": "compute",
+    "unit_price": 54.99,
+    "stock_quantity": 86
+  },
+  {
+    "product_id": "P0008",
+    "product_name": "Sample Security 8",
+    "category": "security",
+    "unit_price": 62.49,
+    "stock_quantity": 97
+  }
+]

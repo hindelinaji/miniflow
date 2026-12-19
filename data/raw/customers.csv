@@ -1,0 +1,21 @@
+customer_id,first_name,last_name,email,city,country,registration_date,status
+C000001,Avery,Jordan,customer000001@example.invalid,Northport,Exampleland,2023-01-01,inactive
+C000002,Riley,Morgan,customer000002@example.invalid,Westhaven,Sample Republic,2023-01-14,active
+C000003,Casey,Taylor,customer000003@example.invalid,Lakeview,Test Federation,2023-01-27,active
+C000004,Quinn,Reese,customer000004@example.invalid,Eastfield,Demo Isles,2023-02-09,active
+C000005,Skyler,Cameron,customer000005@example.invalid,Northport,Exampleland,2023-02-22,active
+C000006,Rowan,Parker,customer000006@example.invalid,Westhaven,Sample Republic,2023-03-07,inactive
+C000007,Emery,Hayden,customer000007@example.invalid,Lakeview,Test Federation,2023-03-20,active
+C000008,Finley,Dakota,customer000008@example.invalid,Eastfield,Demo Isles,2023-04-02,active
+C000009,Sage,Robin,customer000009@example.invalid,Northport,Exampleland,2023-04-15,active
+C000010,Alex,Blake,customer000010@example.invalid,Westhaven,Sample Republic,2023-04-28,active
+C000011,Avery,Jordan,customer000011@example.invalid,Lakeview,Test Federation,2023-05-11,inactive
+C000012,Riley,Morgan,customer000012@example.invalid,Eastfield,Demo Isles,2023-05-24,active
+C000013,Casey,Taylor,customer000013@example.invalid,Northport,Exampleland,2023-06-06,active
+C000014,Quinn,Reese,customer000014@example.invalid,Westhaven,Sample Republic,2023-06-19,active
+C000015,Skyler,Cameron,customer000015@example.invalid,Lakeview,Test Federation,2023-07-02,active
+C000016,Rowan,Parker,customer000016@example.invalid,Eastfield,Demo Isles,2023-07-15,inactive
+C000017,Emery,Hayden,customer000017@example.invalid,Northport,Exampleland,2023-07-28,active
+C000018,Finley,Dakota,customer000018@example.invalid,Westhaven,Sample Republic,2023-08-10,active
+C000019,Sage,Robin,customer000019@example.invalid,Lakeview,Test Federation,2023-08-23,active
+C000020,Alex,Blake,customer000020@example.invalid,Eastfield,Demo Isles,2023-09-05,active

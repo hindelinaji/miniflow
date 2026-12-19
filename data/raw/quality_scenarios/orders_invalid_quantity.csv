@@ -1,0 +1,2 @@
+order_id,customer_id,order_date,product_id,quantity,unit_price,total_amount,status
+O_BAD_TYPE,C000007,2025-01-01,P0006,not-a-number,47.49,237.45,completed

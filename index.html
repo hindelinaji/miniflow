@@ -1,0 +1,1058 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniFlow · DataOps</title>
+<style>
+:root{--bg:#f4f8f6;--card:#fff;--text:#1d2b29;--muted:#6d7f7a;--line:#dce7e2;--accent:#167a70;--ok:#24835c;--bad:#c44852;--run:#16828a;--warn:#b7791f;--skip:#7c8987;--console:#111b1b}
+@media(prefers-color-scheme:dark){:root{--bg:#101a1a;--card:#182625;--text:#e6f3ef;--muted:#9cb2aa;--line:#30423f;--accent:#50c4b5;--ok:#55c98c;--bad:#ff777e;--run:#55c4d2;--warn:#e5b354;--skip:#9aa8a6;--console:#0a1111}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}button,input,select{font:inherit}button{padding:6px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}button:disabled{opacity:.45;cursor:not-allowed}
+.shell{min-height:100vh}.topbar{height:58px;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:var(--card)}.brand{display:flex;align-items:baseline;gap:10px}.brand b{font-size:19px}.brand span,.clock,.muted{color:var(--muted)}.layout{display:grid;grid-template-columns:160px minmax(0,1fr);min-height:calc(100vh - 58px)}
+nav{border-right:1px solid var(--line);background:var(--card);padding:12px 8px}nav button{display:block;width:100%;text-align:left;margin:2px 0;border:0;background:transparent;padding:9px 10px}nav button.active{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:700}
+main{min-width:0;padding:18px;max-width:1280px;width:100%;margin:0 auto}.page{display:none}.page.active{display:block}.page-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.page-title h1{font-size:21px;margin:0}.section{background:var(--card);border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:14px}.section h2{margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}.section-body{padding:12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:14px}.tile{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px}.tile b{display:block;font-size:23px}.tile small{color:var(--muted)}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-size:12px;color:var(--muted)}tr:last-child td{border-bottom:0}.click{cursor:pointer}.selected{background:color-mix(in srgb,var(--accent) 8%,transparent)}.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:650;color:#fff}.success,.resolved,.Low{background:var(--ok)}.failed,.Critical,.High{background:var(--bad)}.running,.in_progress,.queued,.paused,.stopping{background:var(--run)}.stopped,.skipped,.upstream_failed{background:var(--skip)}.up_for_retry,.timeout,.Medium{background:var(--warn)}.new{background:var(--accent)}.ignored{background:var(--skip)}
+.filters,.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.filters select,.filters input{padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text)}.playbook-alert{max-width:300px;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text)}.simulated{display:inline-block;border:1px solid var(--warn);color:var(--warn);border-radius:5px;padding:1px 5px;font-size:10px;margin-left:5px}.empty{padding:18px;color:var(--muted)}.chart{height:190px;width:100%}.chart svg{width:100%;height:100%}.chart-caption{margin:0 12px 12px;color:var(--muted);font-size:12px}.status-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 12px 12px}.status-key{display:flex;gap:7px;align-items:flex-start;font-size:12px;color:var(--muted)}.status-dot{width:9px;height:9px;flex:0 0 9px;margin-top:4px;border-radius:50%;background:var(--skip)}.status-key b{color:var(--text);font-weight:650}.feed-status{display:flex;align-items:center;gap:7px}.dot{width:9px;height:9px;border-radius:50%;background:var(--skip)}.feed-status.running .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.graph-wrap{overflow-x:auto;padding:12px}.graph-wrap svg{display:block;min-width:850px;width:100%;height:270px}.graph-node{cursor:pointer}.graph-node rect{fill:var(--card);stroke-width:3}.graph-node.running rect{animation:pulse 1.2s infinite}.graph-node text{fill:var(--text);pointer-events:none}@keyframes pulse{50%{stroke-opacity:.35}}.console{background:var(--console);color:#dce3f1;font:12px/1.5 ui-monospace,Consolas,monospace;max-height:280px;overflow:auto;padding:10px}.attempt{border-left:3px solid var(--line);padding:6px 10px;margin:5px 0}.attempt.retry{border-color:var(--warn)}.attempt.success{border-color:var(--ok)}.attempt.failed,.attempt.timeout{border-color:var(--bad)}.task-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:12px}.task-detail{min-width:0;padding:7px;border:1px solid var(--line);border-radius:6px}.task-detail b{display:block;color:var(--muted);font-size:11px}.task-details pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.form-grid label{display:grid;gap:4px;color:var(--muted);font-size:12px}.form-grid input,.form-grid select{min-width:0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text)}.mapping-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.mapping-grid label{display:grid;gap:4px;color:var(--muted);font-size:12px}.mapping-grid select{min-width:0;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text)}.dataset-record{max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.4 ui-monospace,Consolas,monospace}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.topbar{padding:8px 12px}.brand span{display:none}nav{display:flex;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto;padding:6px}nav button{width:auto;white-space:nowrap}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{grid-template-columns:1fr}main{padding:12px}}
+@media(max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{height:auto}.layout{min-height:calc(100vh - 52px)}.form-grid,.mapping-grid{grid-template-columns:1fr}}
+textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0 .8rem;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--text);padding:8px}
+.tile .dataset-name{font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.subnav{margin-bottom:14px}
+.subnav[hidden]{display:none}
+.subnav button.active{background:color-mix(in srgb,var(--accent) 12%,var(--card));border-color:var(--accent);color:var(--accent);font-weight:650}
+.advanced{margin:10px 0}
+.advanced summary{cursor:pointer;color:var(--accent)}
+.task-metrics{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:6px 0 0}
+.task-metrics dd{margin:0;font-weight:650}
+#workflows .actions,#streaming .actions{margin:10px 0}
+#datasetKeys{display:block;min-width:180px;margin:.35rem 0}
+.graph-wrap svg{height:auto}
+.graph-edge{opacity:.72}
+.graph-node:focus{outline:none}
+.graph-node:focus rect{stroke-width:5}
+.queued{background:var(--skip)}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="topbar"><div class="brand"><b>MiniFlow</b><span>DataOps workflow orchestration</span></div><span class="clock" id="clock"></span></header>
+<div class="layout">
+<nav>
+<button class="active" data-page="dashboard">Overview</button><button data-page="workflows">Pipelines</button><button data-page="data">Data import</button><button data-page="quality">Data quality</button><button data-page="streaming">Streaming</button><button data-page="history">Execution history</button><button data-page="alerts">Alerts</button><button data-page="playbooks">Playbooks</button><button data-page="admin">Admin / Operations</button>
+</nav>
+<main>
+<div class="actions subnav" data-nav-group="dashboard" role="navigation" aria-label="Overview">
+ <button class="active" data-page="dashboard">Dashboard</button><button data-page="metrics">Monitoring</button>
+</div>
+<div class="actions subnav" data-nav-group="workflows" role="navigation" aria-label="Pipelines" hidden>
+ <button data-page="workflows">All pipelines</button><button data-page="batch">Batch</button><button data-page="workflows" data-kind="etl">ETL and ELT</button><button data-page="workflows" data-kind="backfill">Backfill and reprocessing</button><button data-page="workflows" data-kind="quality">Quality pipelines</button>
+</div>
+<div class="actions subnav" data-nav-group="streaming" role="navigation" aria-label="Streaming" hidden>
+ <button data-page="streaming">CSV replay</button><button data-page="kafka">Kafka</button>
+</div>
+<div class="actions subnav" data-nav-group="quality" role="navigation" aria-label="Data quality" hidden>
+ <button data-page="quality">Quality checks</button><button data-page="quarantine">Quarantine</button><button data-page="lineage">Lineage</button><button data-page="contracts">Contracts</button>
+</div>
+<div class="actions subnav" data-nav-group="alerts" role="navigation" aria-label="Alerts" hidden>
+ <button data-page="alerts">Alerts</button><button data-page="blocked">Blocked IPs</button><button data-page="tickets">Tickets</button>
+</div>
+<div class="actions subnav" data-nav-group="admin" role="navigation" aria-label="Admin and operations" hidden>
+ <button data-page="events">Audit log</button><button data-page="logs">Task logs</button><button data-page="registry">Registry</button><button data-page="pools">Resource pools</button><button data-page="workers">Workers</button><button data-page="users">Users</button><button data-page="workspaces">Workspaces</button>
+</div>
+<section id="dashboard" class="page active">
+<div class="page-title"><h1>MiniFlow dashboard</h1><span class="muted">Live · 3 s</span></div>
+<div class="tiles" id="kpis"></div>
+<div class="section"><h2>Generic dataset pipeline</h2><p class="chart-caption">Generic CSV/JSON processing is independent of the security alert charts.</p><div class="section-body" id="genericDatasetSummary" role="status">Loading dataset summary…</div></div>
+<div class="section"><h2>Pipeline execution overview</h2><p class="chart-caption">Counts are based on persisted runs. Success rate is successful runs divided by completed successes and failures.</p><div class="tiles" id="runKpis"></div></div>
+<div class="page-title"><h2>Task execution status</h2><span class="muted">MiniFlow workflow engine</span></div>
+<div class="tiles" id="taskKpis"></div>
+<div class="grid"><div class="section"><h2>Tasks by status</h2><div class="section-body chart" id="taskChart"></div><div class="status-legend" id="taskStatusLegend"></div></div><div class="section"><h2>Latest task executions</h2><div class="table-wrap"><table id="latestTaskRuns"></table></div></div></div>
+<div class="grid"><div class="section"><h2>Alerts by attack type</h2><div class="section-body chart" id="typeChart"></div><p class="chart-caption">Alert volume for each detected attack category.</p></div><div class="section"><h2>Alerts over time</h2><div class="section-body chart" id="timeChart"></div><p class="chart-caption">Hourly alert volume. Taller bars indicate more alerts.</p></div></div>
+<div class="grid"><div class="section"><h2>All pipeline runs by status</h2><div class="section-body chart" id="runChart"></div><div class="status-legend" id="runStatusLegend"></div></div></div>
+<div class="grid"><div class="section"><h2>Latest alerts</h2><div class="table-wrap"><table id="latestAlerts"></table></div></div><div class="section"><h2>Latest playbook runs</h2><div class="table-wrap"><table id="latestRuns"></table></div></div></div>
+</section>
+<section id="alerts" class="page">
+<div class="page-title"><h1>Alerts</h1><div class="actions"><button class="primary" onclick="simulate()">Simulate attack</button><button id="feedStart" onclick="feedStart()">Start live feed</button><button id="feedStop" onclick="feedStop()">Stop feed</button><span id="feedStatus" class="feed-status"></span></div></div>
+<p id="feedMessage" role="status" hidden></p>
+<div class="section"><div class="section-body filters"><select id="severityFilter"><option value="">All severities</option><option>High</option><option>Medium</option><option>Low</option></select><select id="typeFilter"><option value="">All types</option><option>DDoS</option><option>Malware</option><option>Intrusion</option></select><select id="statusFilter"><option value="">All statuses</option><option>new</option><option>in_progress</option><option>resolved</option><option>ignored</option><option>response_failed</option><option>response_stopped</option></select><button onclick="renderAlerts()">Apply filters</button><span class="muted">CSV replay and simulated attack labels are clearly marked.</span></div></div>
+<div class="section"><div class="table-wrap"><table id="alertsTable"></table></div></div>
+</section>
+<section id="playbooks" class="page"><div class="page-title"><h1>SOAR playbooks</h1><button onclick="simulate()">Simulate an alert</button></div><p id="playbookMessage" role="status"></p><div class="section"><div class="table-wrap"><table id="playbooksTable"></table></div></div></section>
+<section id="history" class="page">
+<div class="page-title"><h1>Execution history</h1><span class="muted">Live task status · select a run to inspect its graph</span></div>
+<div class="section"><div class="section-body filters">
+<select id="runPipelineFilter" aria-label="Filter runs by pipeline" onchange="renderHistory()"><option value="">All pipelines</option></select>
+<select id="runTypeFilter" aria-label="Filter runs by execution type" onchange="renderHistory()"><option value="">All execution types</option></select>
+<select id="runStatusFilter" aria-label="Filter runs by status" onchange="renderHistory()"><option value="">All statuses</option></select>
+<span id="runHistoryCount" class="muted"></span><button id="loadOlderRuns" onclick="loadOlderRuns()">Load older runs</button>
+</div><div class="table-wrap"><table id="runsTable"></table></div></div>
+<div class="section" id="runDetail" style="display:none"><h2 id="runTitle">Run detail</h2><div class="section-body"><button id="rerunButton" onclick="retrySelected()">Rerun from start</button><button id="resumeRunButton" onclick="retrySelected(true)" hidden>Resume interrupted stream</button><span id="runSummary" class="muted"></span><p id="runRecordCounts" class="muted"></p><div id="runErrors" role="status"></div></div><div class="graph-wrap" id="graph"></div><div class="section-body"><h3>Selected task details</h3><div id="taskDetails" class="task-details" role="status"></div><div id="attempts"></div><div class="console" id="taskLogs"></div></div></div>
+</section>
+<section id="blocked" class="page"><div class="page-title"><h1>Blocked IPs</h1><span class="simulated">SIMULATED firewall</span></div><div class="section"><div class="table-wrap"><table id="blockedTable"></table></div></div></section>
+<section id="tickets" class="page"><div class="page-title"><h1>Tickets</h1></div><div class="section"><div class="table-wrap"><table id="ticketsTable"></table></div></div></section>
+<section id="events" class="page"><div class="page-title"><h1>Events / Audit log</h1></div><div class="section"><div class="table-wrap"><table id="auditTable"></table></div></div></section>
+<section id="workflows" class="page">
+  <div class="page-title"><h1 id="workflowTitle">Pipelines</h1></div>
+  <div class="section"><h2>Registered pipelines</h2><div class="table-wrap"><table id="workflowTable"><tr><td>Loading pipelines?</td></tr></table></div></div>
+  <div class="grid">
+    <div class="section"><h2>Run and schedule</h2><div class="section-body">
+      <label>Pipeline <select id="workflowSelect" onchange="selectWorkflow()"></select></label>
+      <div id="workflowDatasetPicker" hidden><label>Input dataset <select id="workflowDataset"></select></label></div>
+      <details class="advanced"><summary>Advanced run parameters</summary><p id="workflowParameters" class="muted"></p>
+      <label>Parameters (JSON) <textarea id="runParams" rows="4">{}</textarea></label></details>
+      <div class="actions"><button class="primary" id="workflowRun" onclick="runWorkflow()">Start run</button><button id="workflowStop" onclick="stopWorkflow()">Stop active run</button></div>
+      <div class="form-grid">
+        <label>Interval seconds <input id="scheduleInterval" type="number" min="0" step="1"></label>
+        <label>Cron (UTC) <input id="scheduleCron" placeholder="0 * * * *"></label>
+        <label><input id="scheduleEnabled" type="checkbox"> Enabled</label>
+        <label><input id="schedulePaused" type="checkbox"> Paused</label>
+      </div>
+      <button onclick="saveWorkflowSchedule()">Save schedule</button><p id="workflowMessage" role="status"></p>
+    </div></div>
+    <div class="section"><h2>Pipeline configuration</h2><div class="section-body"><details class="advanced"><summary>Configure a pipeline from a template</summary>
+      <div class="form-grid"><label>Name <input id="pipelineName" pattern="[a-z][a-z0-9_]{1,59}"></label>
+      <label>Template <select id="pipelineTemplate"></select></label></div>
+      <label>Default parameters (JSON) <textarea id="pipelineDefaults" rows="4">{}</textarea></label>
+      <label>Task overrides (JSON) <textarea id="pipelineTasks" rows="3">{}</textarea></label>
+      <p class="muted">Set retries, timeout in seconds, or priority by task name.</p>
+      <p class="muted">Save using the same name and template to update an existing configuration.</p>
+      <button class="primary" onclick="configureWorkflow()">Save pipeline</button>
+    </details></div></div>
+  </div>
+</section>
+<section id="batch" class="page">
+  <div class="page-title"><h1>Batch management</h1></div>
+  <div class="section"><h2>Batch pipelines</h2><div class="table-wrap"><table id="batchPipelinesTable"></table></div></div>
+  <div class="section"><h2>Execution controls</h2><div class="section-body"><div class="actions"><select id="batchPipelineSelect"></select><button class="primary" onclick="startBatch()">Start batch</button></div><p id="batchStatus" role="status" class="muted"></p></div></div>
+</section>
+<section id="streaming" class="page">
+  <div class="page-title"><h1>Streaming <span class="simulated">CSV replay</span></h1></div>
+  <div class="section"><h2>Stream execution</h2><div class="section-body">
+    <label>Pipeline <select id="streamSelect" onchange="loadStream()"></select></label>
+    <details class="advanced"><summary>Replay options</summary>
+    <div class="form-grid">
+      <label>Seconds between batches <input type="number" min="0.05" value="0.5" step="0.05" id="streamInterval"></label>
+      <label>Records per batch <input type="number" value="1" min="1" max="1000" id="streamBatch"></label>
+      <label>Record limit (0 for continuous) <input type="number" min="0" value="0" id="streamLimit"></label>
+      <label><input id="streamRestart" type="checkbox"> Restart interrupted continuous execution on startup</label>
+    </div>
+    </details>
+    <div class="actions"><button id="streamStart" onclick="streamAction('start')">Continue from checkpoint</button>
+      <button id="streamReplay" onclick="streamAction('replay')">Replay from beginning</button>
+      <button id="streamPause" onclick="streamAction('pause')" disabled>Pause</button>
+      <button id="streamResume" onclick="streamAction('resume')" disabled>Unpause stream</button>
+      <button id="streamStop" onclick="streamAction('stop')" disabled>Stop</button></div>
+    <div id="streamSummary" role="status">Loading stream state...</div>
+  </div></div>
+</section>
+<section id="data" class="page">
+<div class="page-title"><h1>Generic data ingestion</h1><span class="muted">CSV · JSON · REST JSON</span></div>
+<div class="section"><h2>Sample workflows</h2><div class="section-body">
+<p class="muted">Choose a bundled dataset and a mode. Runs use the workflow engine; inputs and outputs appear in the catalog, and execution details open in history.</p>
+<div class="form-grid"><label>Sample dataset<select id="sampleDatasetSelect"></select></label><label>Processing mode<select id="sampleMode">
+<option value="generic_ingest">Generic batch ingestion</option><option value="customers_orders_etl">Customers + Orders ETL</option><option value="products_orders_elt">Products + Orders ELT</option><option value="quality">Data quality + quarantine</option><option value="incremental">Incremental ingestion</option><option value="csv_replay">CSV Replay streaming</option><option value="kafka_publish">Publish streaming events to Kafka</option></select></label></div>
+<div class="actions" style="margin-top:10px"><button onclick="importSampleDataset()">Add selected input to catalog</button><button class="primary" onclick="runSampleDemo()">Launch workflow</button><span id="sampleDemoStatus" class="muted" role="status"></span></div>
+<p class="muted">To try Kafka publishing, start the consumer in Streaming → Kafka first.</p>
+<div class="table-wrap"><table id="sampleOutputsTable"></table></div>
+</div></div>
+<div class="section"><h2>Upload a dataset</h2><div class="section-body"><div class="form-grid"><label>CSV or JSON file<input id="datasetFile" type="file" accept=".csv,.json"></label><div class="actions" style="align-self:end"><button class="primary" onclick="uploadDataset()">Upload and preview</button><span class="muted" id="uploadLimit">No configured size limit</span></div></div></div></div>
+<div class="section"><h2>Connect a REST JSON source</h2><div class="section-body"><div class="form-grid"><label>Dataset name<input id="restName" maxlength="255" placeholder="My API data"></label><label>Public URL returning JSON<input id="restUrl" type="url" placeholder="https://api.example.com/events"></label></div><button class="primary" onclick="createRestDataset()">Connect and preview</button></div></div>
+<div class="section"><h2>Register a database source</h2><div class="section-body"><div class="form-grid">
+  <label>Dataset name <input id="databaseName" maxlength="255"></label>
+  <label>Configured table <select id="databaseSource"></select></label></div>
+  <button onclick="createDatabaseDataset()">Connect and preview</button>
+</div></div>
+<div class="section"><h2>Datasets</h2><div class="section-body"><div class="form-grid"><label>Select dataset<select id="datasetSelect" onchange="selectDataset(this.value)"><option value="">No dataset selected</option></select></label><div class="muted" id="datasetSummary" role="status">Upload a file or connect a REST source.</div></div><div class="table-wrap" style="margin-top:12px"><table id="datasetsTable"></table></div></div></div>
+<div id="datasetEditor" style="display:none">
+<p><button onclick="openDatasetWorkflows()">Run a workflow on this dataset</button></p>
+<div class="section"><h2>Map columns</h2><div class="section-body"><p class="muted">Map only fields present in your data. The original columns are always retained in the JSON payload.</p><div class="mapping-grid"><label>Timestamp<select id="mapTimestamp"></select></label><label>Source / entity<select id="mapSource"></select></label><label>Category<select id="mapCategory"></select></label><label>Numeric score<select id="mapScore"></select></label></div><label>Identity columns <select id="datasetKeys" multiple size="4"></select></label>
+<p class="muted">Leave empty to deduplicate identical records. Set identity columns before loading data.</p>
+<p style="margin-bottom:0"><button class="primary" onclick="saveDatasetMapping().catch(e=>toast(e.message))">Save mapping</button></p></div></div>
+<div class="section"><h2>Automatic rule</h2><div class="section-body"><div class="form-grid"><label>Condition field<select id="ruleField" onchange="updateRuleOperator()"><option value="score">Score >= threshold</option><option value="category">Category equals</option></select></label><label id="ruleValueLabel">Threshold<input id="ruleValue" type="number" step="any" placeholder="e.g. 80"></label><label>Action<select id="ruleAction"><option value="ticket">Create ticket</option><option value="audit">Write audit event</option><option value="log">Write engine event</option></select></label></div><label>Invalid rows <select id="ingestPolicy"><option value="fail">Stop after recording the error</option><option value="continue">Quarantine and continue</option></select></label>
+<div class="form-grid"><label>Incremental field (optional)<select id="incrementalField"><option value="">Disabled</option></select></label><label>Quality checks (JSON) <textarea id="ingestQuality" rows="3">{}</textarea></label></div>
+<p style="margin-bottom:0"><button onclick="saveDatasetRule()">Add rule</button><button id="datasetIngestButton" class="primary" onclick="ingestDataset()" disabled>Run ingestion</button><button id="datasetViewRun" hidden>View run</button><span class="muted" id="datasetRunStatus" role="status"></span></p><div id="datasetRules" class="muted" style="margin-top:10px"></div></div></div>
+<div class="section"><h2>Preview and latest ingested records</h2><div class="table-wrap"><table id="datasetPreview"></table></div></div>
+<div class="section"><h2>Ingestion history</h2><div class="table-wrap"><table id="ingestionHistory"></table></div></div>
+<div class="section"><h2>Rule-generated tickets</h2><div class="table-wrap"><table id="datasetTickets"></table></div></div>
+</div>
+</section>
+<section id="lineage" class="page"><div class="page-title"><h1>Data lineage</h1></div><div class="section"><div class="table-wrap"><table id="lineageTable"></table></div></div></section>
+<section id="quality" class="page"><div class="page-title"><h1>Data quality</h1><button onclick="openWorkflows('quality')">Run quality checks</button></div><div class="section"><div class="table-wrap"><table id="qualityTable"></table></div></div></section>
+<section id="contracts" class="page"><div class="page-title"><h1>Data contracts</h1></div><div class="section"><div class="table-wrap"><table id="contractsTable"></table></div></div></section>
+<section id="metrics" class="page"><div class="page-title"><h1>Monitoring</h1></div><div class="section"><div class="table-wrap"><table id="metricsTable"></table></div></div></section>
+<section id="logs" class="page"><div class="page-title"><h1>Task logs</h1><div class="actions"><a href="/api/export/runs" target="_blank"><button>Export runs CSV</button></a></div></div><div class="section"><div class="table-wrap"><table id="logsTable"></table></div></div></section>
+<section id="registry" class="page"><div class="page-title"><h1>Pipeline registry</h1></div><div class="section"><div class="table-wrap"><table id="registryTable"></table></div></div></section>
+<section id="pools" class="page"><div class="page-title"><h1>Resource pools</h1></div><div class="section"><h2>Pools</h2><div class="section-body"><div class="actions"><input id="poolName" placeholder="Pool name"><input id="poolCapacity" type="number" min="1" value="1"><button class="primary" onclick="createPool()">Create pool</button></div><div class="table-wrap"><table id="poolsTable"></table></div></div></div></section>
+<section id="workers" class="page"><div class="page-title"><h1>Workers</h1></div><div class="section"><h2>Worker state</h2><div class="section-body"><div class="actions"><input id="workerId" placeholder="Worker ID"><button class="primary" onclick="registerWorker()">Register worker</button></div><div id="workersSummary" role="status"></div></div></div></section>
+<section id="kafka" class="page"><div class="page-title"><h1>Kafka</h1></div><div class="section"><h2>Consumer</h2><div class="section-body"><div class="actions"><button id="kafkaStart" class="primary" onclick="startKafka()" disabled>Start consumer</button><button id="kafkaStop" onclick="stopKafka()" disabled>Stop consumer</button></div><div id="kafkaDetails" role="status">Loading Kafka status…</div></div></div></section>
+<section id="quarantine" class="page"><div class="page-title"><h1>Quarantine</h1></div><div class="section"><div class="table-wrap"><table id="quarantineTable"></table></div></div></section>
+<section id="users" class="page"><div class="page-title"><h1>Users</h1></div><div class="section"><h2>Accounts</h2><div class="section-body"><div class="actions"><input id="newUsername" placeholder="Username"><input id="newPassword" type="password" placeholder="At least 12 characters"><select id="newRole"><option>VIEWER</option><option>EDITOR</option><option>ADMIN</option><option>OWNER</option></select><button class="primary" onclick="createUser()">Create user</button></div><div class="table-wrap"><table id="usersTable"></table></div></div></div></section>
+<section id="workspaces" class="page"><div class="page-title"><h1>Workspaces</h1></div><div class="section"><h2>Workspace registry</h2><div class="section-body"><div class="actions"><input id="workspaceName" placeholder="Workspace name"><button class="primary" onclick="createWorkspace()">Create workspace</button></div><div class="table-wrap"><table id="workspacesTable"></table></div></div></div></section>
+</main>
+</div></div>
+<div id="toast" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none"></div>
+<script>
+let workflowKind="all",refreshing=false,activePage="dashboard";
+let stateData=null,selectedRun=null,selectedTask=null,activeDataset=null,datasetRunId=null,datasetIngestStarting=false;
+let sampleCatalog=[],workflowDatasets=[],preferredWorkflowDataset='',openDatasetPipeline=false;
+let datasetSelection=0,runDetailRequest=0,startingFeed=false;
+const startingPlaybooks=new Set();
+const changingPlaybooks=new Set();
+const pageGroups={metrics:'dashboard',batch:'workflows',kafka:'streaming',quarantine:'quality',lineage:'quality',
+ contracts:'quality',blocked:'alerts',tickets:'alerts',events:'admin',logs:'admin',registry:'admin',pools:'admin',
+ workers:'admin',users:'admin',workspaces:'admin'};
+let olderHistoryRuns=[],historyHasMore=true,historyLoading=false;
+const selectedAlertPlaybooks=new Map();
+let pendingSimulatedAlertId=null;
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const badge=s=>`<span class="badge ${esc(s)}">${esc(s)}</span>`;
+const hms=t=>t?String(t).slice(11):'';
+function toast(m){$('toast').textContent=m;$('toast').style.display='block';setTimeout(()=>{$('toast').style.display='none'},2200)}
+async function fetchApp(url,options={}){try{return await fetch(url,options)}catch(error){if(error instanceof TypeError)throw new Error('Cannot reach MiniFlow. Keep `python run.py` running and open this page from http://127.0.0.1:8090 (do not open index.html as a file).');throw error}}
+async function api(url,options={}){const r=await fetchApp(url,{headers:{'Content-Type':'application/json'},...options});const j=await r.json();if(!r.ok)throw new Error(j.error||'Request failed');return j}
+async function post(url,body){try{return await api(url,{method:'POST',body:JSON.stringify(body||{})})}catch(e){toast(e.message)}}
+function activeGenericIngestId(){return (stateData?.pipelines||[]).find(p=>p.name==='generic_ingest')?.active_run||null}
+function updateDatasetIngestControl(){
+ const button=$('datasetIngestButton');if(!button)return;
+ const activeId=activeGenericIngestId();
+ if(activeId)datasetRunId=activeId;
+ button.disabled=!activeDataset||datasetIngestStarting||Boolean(activeId)||Boolean(datasetRunId);
+ if(activeId)$('datasetRunStatus').textContent=`Ingestion run #${activeId} is already running. Wait for it to finish.`;
+ else if(datasetIngestStarting)$('datasetRunStatus').textContent='Starting ingestion…';
+}
+function showPage(name,kind="all"){
+ if(name==='admin')name='events';
+ activePage=name;workflowKind=kind;
+ const group=pageGroups[name]||name;
+ document.querySelectorAll('.page').forEach(page=>page.classList.toggle('active',page.id===name));
+ document.querySelectorAll('nav button, .subnav button').forEach(button=>{
+  const active=button.closest('.subnav')
+   ?button.dataset.page===name&&(button.dataset.kind||'all')===kind:button.dataset.page===group;
+  button.classList.toggle('active',active);
+  if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+ });
+ document.querySelectorAll('[data-nav-group]').forEach(bar=>{bar.hidden=bar.dataset.navGroup!==group});
+ if(name==='data'){loadDatasets();loadSampleDemos()}
+ if(name==='workflows')loadWorkflowDatasets();
+ refresh();
+}
+function openWorkflows(kind){showPage("workflows",kind)}
+document.querySelectorAll('nav button, .subnav button').forEach(button=>button.onclick=()=>showPage(button.dataset.page,button.dataset.kind));
+
+const STATUS_INFO={
+ success:{color:'var(--ok)',description:'Completed successfully.'},
+ failed:{color:'var(--bad)',description:'Ended with an execution error.'},
+ running:{color:'var(--run)',description:'Currently executing.'},
+ queued:{color:'var(--skip)',description:'Waiting to start.'},
+ not_started:{color:'var(--skip)',description:'No task execution was recorded.'},
+ in_progress:{color:'var(--run)',description:'Currently being handled.'},
+ up_for_retry:{color:'var(--warn)',description:'A failed attempt will be retried.'},
+ timeout:{color:'var(--warn)',description:'Exceeded the configured time limit.'},
+ skipped:{color:'var(--skip)',description:'Not run because of a branch or task rule.'},
+ upstream_failed:{color:'var(--skip)',description:'Blocked by a failed dependency.'},
+ stopped:{color:'var(--skip)',description:'Cancelled or stopped by a user or stop signal.'},
+ cancelled:{color:'var(--skip)',description:'Cancelled or stopped by a user or stop signal.'},
+ new:{color:'var(--accent)',description:'New and awaiting processing.'},
+ resolved:{color:'var(--ok)',description:'Resolved and no longer open.'},
+ ignored:{color:'var(--skip)',description:'Intentionally dismissed.'}
+};
+const TASK_STATUSES=['success','failed','running','queued','up_for_retry','timeout','skipped','upstream_failed','stopped'];
+function statusColor(status){return STATUS_INFO[status]?.color||'var(--skip)'}
+function statusDescription(status){return STATUS_INFO[status]?.description||'Status reported by the workflow engine.'}
+function statusLabel(status){
+ return ({queued:'pending',up_for_retry:'retrying',stopped:'cancelled'})[status]||
+  (status||'unknown').replaceAll('_',' ');
+}
+function statusLegend(statuses){
+ return statuses.map(status=>`<div class="status-key"><span class="status-dot" style="background:${statusColor(status)}"></span><span><b>${esc(statusLabel(status))}</b> — ${esc(statusDescription(status))}</span></div>`).join('');
+}
+function svgBarChart(items,width=480,height=170,description='Chart'){
+ if(!items.length)return '<div class="empty">No data yet.</div>';
+ const left=42,right=width-12,top=14,bottom=height-34,plotHeight=bottom-top;
+ const max=Math.max(...items.map(x=>Number(x.n)||0),1),slot=(right-left)/items.length;
+ const guides=[0,.25,.5,.75,1].map(fraction=>{
+  const y=bottom-plotHeight*fraction,value=Math.round(max*fraction);
+  return `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="var(--line)" stroke-dasharray="${fraction===0?'0':'3 4'}"/><text x="${left-7}" y="${y+3}" text-anchor="end" fill="var(--muted)" font-size="9">${value}</text>`;
+ }).join('');
+ const palette=['var(--accent)','var(--run)','var(--ok)','var(--warn)','var(--bad)'];
+ const bars=items.map((item,index)=>{
+  const value=Number(item.n)||0,bh=plotHeight*value/max,x=left+slot*index+slot*.2;
+  const barWidth=Math.min(48,slot*.6),y=bottom-bh,label=String(item.label);
+  return `<g><title>${esc(label)}: ${value}</title><rect x="${x}" y="${y}" width="${barWidth}" height="${Math.max(bh,1)}" rx="5" fill="${item.status?statusColor(item.status):palette[index%palette.length]}"/><text x="${x+barWidth/2}" y="${Math.max(top+10,y-5)}" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="650">${value}</text><text x="${x+barWidth/2}" y="${bottom+17}" text-anchor="middle" fill="var(--muted)" font-size="9">${esc(label.length>10?label.slice(0,9)+'…':label)}</text></g>`;
+ }).join('');
+ return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(description)}"><title>${esc(description)}</title>${guides}${bars}</svg>`;
+}
+function renderDashboard(){
+ const d=stateData.dashboard;
+ $('kpis').innerHTML=[['Alerts today',d.alerts_today],['Open alerts',d.open_alerts],['Playbook runs',d.playbook_runs],['Success rate',d.success_rate+'%'],['Blocked IPs',d.blocked_ips],['Tickets',d.tickets]].map(x=>`<div class="tile"><b>${x[1]}</b><small>${x[0]}</small></div>`).join('');
+ $('runKpis').innerHTML=[['Total executions',d.run_total||0],['Successful',d.run_success||0],['Failed',d.run_failed||0],['Running',d.run_running||0],['Pending',d.run_pending||0],['Completed success rate',(d.run_success_rate||0)+'%']].map(x=>`<div class="tile"><b>${x[1]}</b><small>${x[0]}</small></div>`).join('');
+ const taskStatuses=d.task_statuses||{};
+ $('taskKpis').innerHTML=[['Task executions',d.task_total||0],['Successful',d.task_success||0],['Failed / timeout',d.task_failed||0],['Running',taskStatuses.running||0],['Skipped',taskStatuses.skipped||0],['Blocked by dependency',taskStatuses.upstream_failed||0]].map(x=>`<div class="tile"><b>${x[1]}</b><small>${x[0]}</small></div>`).join('');
+ const taskStatusItems=Object.entries(taskStatuses).map(([status,n])=>({label:status.replaceAll('_',' '),status,n}));
+ $('taskChart').innerHTML=svgBarChart(taskStatusItems,480,170,'Task executions grouped by status');
+ $('taskStatusLegend').innerHTML=statusLegend([...new Set([...TASK_STATUSES,...Object.keys(taskStatuses)])]);
+ const latestTasks=d.latest_task_executions||[];
+ $('latestTaskRuns').innerHTML=`<tr><th>Run</th><th>Pipeline</th><th>Task</th><th>Status</th><th>Attempt</th><th>Duration</th></tr>`+(latestTasks.map(task=>`<tr><td>#${task.run_id}</td><td>${esc(task.pipeline)}</td><td>${esc(task.task)}</td><td>${badge(task.status)}</td><td>${task.attempt??0}</td><td>${task.duration==null?'—':task.duration+' s'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No task executions yet.</td></tr>');
+ $('typeChart').innerHTML=svgBarChart(d.by_type.map(x=>({label:x.attack_type,n:x.n})),480,170,'Alerts grouped by attack type');
+ $('timeChart').innerHTML=svgBarChart(d.over_time.map(x=>({label:x.hour.slice(11),n:x.n})),480,170,'Hourly alert volume');
+ const runStatuses=Object.entries(stateData.totals).map(([status,n])=>({label:status.replaceAll('_',' '),status,n}));
+ $('runChart').innerHTML=svgBarChart(runStatuses,480,170,'Pipeline runs grouped by execution status');
+ const runLegendStatuses=[...new Set(['success','failed','running','queued','stopped',...Object.keys(stateData.totals)])];
+ $('runStatusLegend').innerHTML=statusLegend(runLegendStatuses);
+ $('latestAlerts').innerHTML=`<tr><th>#</th><th>Type</th><th>Severity</th><th>Risk</th><th>Status</th><th>Time</th></tr>`+(stateData.alerts.slice(0,5).map(a=>`<tr><td>${a.id}</td><td>${esc(a.attack_type)}</td><td>${badge(a.severity)}</td><td>${a.risk_score??'—'}</td><td>${badge(a.status)}</td><td>${hms(a.ts)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No alerts.</td></tr>');
+ const playbookRuns=stateData.runs.filter(r=>r.pipeline.startsWith('respond_')).slice(0,5);
+ $('latestRuns').innerHTML=`<tr><th>#</th><th>Playbook</th><th>Status</th><th>Trigger</th><th>Duration</th></tr>`+(playbookRuns.map(r=>`<tr><td>${r.id}</td><td>${esc(r.pipeline)}</td><td>${badge(r.status)}</td><td>${esc(r.trigger)}</td><td>${r.duration??0}s</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No runs.</td></tr>');
+}
+function renderGenericDatasetSummary(summary){
+ const latest=summary.latest_dataset;
+ if(!latest){
+  $('genericDatasetSummary').innerHTML='<p class="muted">No generic datasets yet. Upload a CSV or JSON file in Data import.</p><button onclick="showPage(\'data\')">Open Data import</button>';
+  return;
+ }
+ const latestRun=summary.latest_run&&summary.latest_run.dataset_id===latest.id?summary.latest_run:null;
+ const runSummary=latestRun?`#${latestRun.id} · ${esc(latestRun.status)}`:
+  Number(latest.row_count)>0?'No ingestion run for this dataset':'Not processed yet';
+ $('genericDatasetSummary').innerHTML=`<div class="tiles"><div class="tile"><b class="dataset-name">${esc(latest.name)}</b><small>Latest dataset · ${esc(latest.format.toUpperCase())}</small></div><div class="tile"><b>${badge(latest.status)}</b><small>Dataset status</small></div><div class="tile"><b>${Number(latest.row_count).toLocaleString()}</b><small>Rows in this dataset</small></div><div class="tile"><b>${runSummary}</b><small>Latest ingestion run</small></div><div class="tile"><b>${Number(summary.dataset_count).toLocaleString()}</b><small>Total datasets</small></div><div class="tile"><b>${Number(summary.imported_records).toLocaleString()}</b><small>Rows processed across datasets</small></div></div><button onclick="showPage('data')">Open Data import and pipelines</button>`;
+}
+async function loadGenericDatasetSummary(){
+ try{renderGenericDatasetSummary(await api('/api/datasets/summary'))}
+ catch(error){$('genericDatasetSummary').textContent=`Unable to load generic dataset status: ${error.message}`}
+}
+function alertPlaybook(a){
+ const type=String(a.attack_type||'').toLowerCase();
+ return type.includes('ddos')?'respond_ddos':type.includes('malware')?'respond_malware':'respond_intrusion';
+}
+async function runAlert(id){const select=$('pb_'+id);await launchPlaybook(select.value,id)}
+async function alertAction(id,status){await post('/api/alerts/'+id+'/'+status);refresh()}
+async function simulate(){
+ const result=await post('/api/alerts/simulate');
+ if(result){
+  pendingSimulatedAlertId=String(result.alert_id);
+  toast('Simulated alert #'+result.alert_id);
+  if(activePage==='playbooks')$('playbookMessage').textContent=`Alert #${result.alert_id} is ready and will be selected for its matching playbook.`;
+ }
+ refresh();
+}
+async function feedStart(){
+ if(startingFeed)return;
+ startingFeed=true;$('feedStart').disabled=true;
+ $('feedMessage').hidden=true;
+ try{
+  const result=await api('/api/feed/start',{method:'POST',body:JSON.stringify({interval:0.5})});
+  toast('Live feed started as run #'+result.run_id);
+ }catch(error){$('feedMessage').textContent=error.message;$('feedMessage').hidden=false;toast(error.message)}
+ finally{startingFeed=false;$('feedStart').disabled=false;refresh()}
+}
+async function feedStop(){await post('/api/feed/stop');refresh()}
+function renderAlerts(){
+ if(document.activeElement.matches('#alertsTable select'))return;
+ const severityFilter=$('severityFilter'),selectedSeverity=severityFilter.value;
+ const severities=[...new Set(stateData.alerts.map(a=>a.severity).filter(Boolean))].sort();
+ severityFilter.innerHTML='<option value="">All severities</option>'+severities.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');
+ severityFilter.value=severities.includes(selectedSeverity)?selectedSeverity:'';
+ const sev=severityFilter.value,type=$('typeFilter').value,status=$('statusFilter').value;
+ const rows=stateData.alerts.filter(a=>(!sev||a.severity===sev)&&(!type||a.attack_type===type)&&(!status||a.status===status));
+ $('alertsTable').innerHTML=`<tr><th>#</th><th>Time</th><th>Source</th><th>Type</th><th>Severity</th><th>Risk</th><th>Status</th><th>Actions</th></tr>`+(rows.map(a=>{const selected=selectedAlertPlaybooks.get(a.id)||alertPlaybook(a);return `<tr><td>${a.id}</td><td>${hms(a.ts)}</td><td>${esc(a.src_ip)}</td><td>${esc(a.attack_type)}</td><td>${badge(a.severity)}</td><td>${a.risk_score??'—'}</td><td>${badge(a.status)}</td><td><div class="actions"><select id="pb_${a.id}" onchange="selectedAlertPlaybooks.set(${a.id},this.value)">${['respond_ddos','respond_malware','respond_intrusion'].map(n=>`<option value="${n}" ${n===selected?'selected':''}>${n}</option>`).join('')}</select><button class="primary" onclick="runAlert(${a.id})">Run playbook</button><button onclick="alertAction(${a.id},'ignore')">Ignore</button><button onclick="alertAction(${a.id},'resolve')">Resolve</button></div></td></tr>`}).join('')||'<tr><td colspan="8" class="empty">No matching alerts.</td></tr>');
+ const feed=stateData.feed,running=['queued','running','paused','stopping'].includes(feed.state);
+ $('feedStatus').innerHTML=`<span class="dot"></span>${esc(feed.state)} · ${feed.interval}s${feed.error?' · Open the run for details':''}`;
+ if(feed.run_id){
+  const detailButton=document.createElement('button');
+  detailButton.textContent='View run #'+feed.run_id;
+  detailButton.onclick=()=>openRun(feed.run_id);
+  $('feedStatus').append(detailButton);
+ }
+ $('feedStatus').className='feed-status '+(running?'running':'');$('feedStart').disabled=running||startingFeed;$('feedStop').disabled=!running;
+}
+function renderPlaybooks(){
+ if(document.activeElement.matches('.playbook-alert'))return;
+ const rows=stateData.pipelines.filter(p=>p.kind==='playbook');
+ const alerts=(stateData.alerts||[]).filter(alert=>alert.status!=='in_progress');
+ const pendingAlert=alerts.find(alert=>String(alert.id)===pendingSimulatedAlertId);
+ const selectedByPlaybook=Object.fromEntries(rows.map(p=>[
+  p.name,$(`playbookAlert_${p.name}`)?.value
+ ]));
+ $('playbooksTable').innerHTML=`<tr><th>Playbook</th><th>Run status</th><th>Alert and actions</th></tr>`+rows.map(p=>{
+  const previous=selectedByPlaybook[p.name];
+  const selected=pendingAlert&&alertPlaybook(pendingAlert)===p.name?pendingSimulatedAlertId:
+   alerts.some(a=>String(a.id)===previous)?previous:
+   String((alerts.find(a=>alertPlaybook(a)===p.name)||alerts[0]||{}).id||'');
+  const options=alerts.map(a=>`<option value="${a.id}" ${String(a.id)===selected?'selected':''}>#${a.id} · ${esc(a.attack_type)} · ${esc(a.severity)} · risk ${a.risk_score??'—'} · ${esc(a.status)}</option>`).join('');
+  const changing=changingPlaybooks.has(p.name);
+  const stopping=p.active_run&&p.last?.id===p.active_run&&p.last.status==='stopping';
+  const runControls=p.active_run?`<button onclick="openRun(${p.active_run})">View run #${p.active_run}</button>
+   <button class="danger" onclick="stopPlaybook('${esc(p.name)}')" ${changing||stopping?'disabled':''}>${stopping?'Stopping…':'Stop'}</button>`:
+   p.last?`<button onclick="openRun(${p.last.id})">${p.last.status==='stopped'?'View stopped run':'View last run'} #${p.last.id}</button>`:'';
+  const resume=p.auto_dispatch_paused?`<button onclick="resumePlaybook('${esc(p.name)}')" ${changing||stopping?'disabled':''}>Resume automatic alert runs</button>`:'';
+  const status=p.active_run&&p.last?.id!==p.active_run?'running':p.last?.status;
+  return `<tr><td><b>${esc(p.description||p.name)}</b></td><td>${status?badge(status):'<span class="muted">No runs yet</span>'}${p.auto_dispatch_paused?'<div class="muted">Automatic alert runs paused</div>':''}</td><td><div class="actions"><select class="playbook-alert" id="playbookAlert_${esc(p.name)}" aria-label="Alert for ${esc(p.description)}">${options||'<option value="">Simulate an alert to start</option>'}</select><button class="primary" onclick="runPlaybook('${esc(p.name)}')" ${p.active_run||changing||startingPlaybooks.has(p.name)||!alerts.length?'disabled':''}>Run playbook</button>${runControls}${resume}</div></td></tr>`;
+ }).join('')||'<tr><td colspan="3" class="empty">No playbooks registered.</td></tr>';
+ if(pendingAlert){
+  pendingSimulatedAlertId=null;
+  $('playbookMessage').textContent=`Alert #${pendingAlert.id} is ready and selected for ${alertPlaybook(pendingAlert)}.`;
+ }
+}
+async function runPlaybook(name){
+ const alertId=Number($(`playbookAlert_${name}`)?.value);
+ if(!Number.isInteger(alertId)||alertId<=0){toast('Choose an alert before running this playbook.');return}
+ await launchPlaybook(name,alertId);
+}
+async function launchPlaybook(name,alertId){
+ if(startingPlaybooks.has(name))return;
+ startingPlaybooks.add(name);
+ try{
+  const result=await api('/api/playbooks/run',{method:'POST',body:JSON.stringify({name,alert_id:alertId,threshold:60})});
+  openRun(result.run_id);
+ }catch(error){$('playbookMessage').textContent=error.message;toast(error.message)}
+ finally{startingPlaybooks.delete(name);refresh()}
+}
+function stopPlaybook(name){return updatePlaybookAutomation(name,true)}
+function resumePlaybook(name){return updatePlaybookAutomation(name,false)}
+async function updatePlaybookAutomation(name,paused){
+ if(changingPlaybooks.has(name))return;
+ changingPlaybooks.add(name);
+ const message=$((activePage==='workflows')?'workflowMessage':'playbookMessage');
+ try{
+  const action=paused?'stop':'automation';
+  const result=await api('/api/playbooks/'+action,{method:'POST',body:JSON.stringify({name,paused})});
+  message.textContent=paused
+   ?`${result.run_id?`Stop requested for run #${result.run_id}. `:''}Automatic alert runs paused.`
+   :'Automatic alert runs resumed.';
+  toast(message.textContent);
+ }catch(error){message.textContent=error.message;toast(error.message)}
+ finally{changingPlaybooks.delete(name);refresh()}
+}
+function historyRows(){
+ const rows=[...(stateData?.runs||[]),...olderHistoryRuns],unique=new Map();
+ rows.forEach(run=>unique.set(run.id,run));
+ return [...unique.values()].sort((a,b)=>b.id-a.id);
+}
+function setRunFilterOptions(id,placeholder,values){
+ const select=$(id),previous=select.value,options=[...new Set(values.filter(Boolean))].sort();
+ const desired=['',...options],current=[...select.options].map(option=>option.value);
+ if(JSON.stringify(current)!==JSON.stringify(desired)){
+  select.innerHTML=`<option value="">${placeholder}</option>`+options.map(value=>`<option value="${esc(value)}">${esc(value.replaceAll('_',' '))}</option>`).join('');
+ }
+ select.value=options.includes(previous)?previous:'';
+}
+function renderHistory(){
+ const rows=historyRows();
+ if(selectedRun===null&&rows.length)selectedRun=rows[0].id;
+ setRunFilterOptions('runPipelineFilter','All pipelines',rows.map(run=>run.pipeline));
+ setRunFilterOptions('runTypeFilter','All execution types',rows.map(run=>run.category||'unknown'));
+ setRunFilterOptions('runStatusFilter','All statuses',rows.map(run=>run.status));
+ const pipeline=$('runPipelineFilter').value,type=$('runTypeFilter').value,status=$('runStatusFilter').value;
+ const filtered=rows.filter(run=>(!pipeline||run.pipeline===pipeline)&&(!type||(run.category||'unknown')===type)&&(!status||run.status===status));
+ $('runHistoryCount').textContent=`Showing ${filtered.length} of ${rows.length} loaded runs`;
+ $('runsTable').innerHTML=`<tr><th>#</th><th>Pipeline</th><th>Type</th><th>Status</th><th>Trigger</th><th>Started</th><th>Duration</th></tr>`+(filtered.map(r=>`<tr class="click ${r.id===selectedRun?'selected':''}" onclick="selectRun(${r.id})"><td>${r.id}</td><td>${esc(r.pipeline)}</td><td>${esc(r.category||'unknown')}</td><td>${badge(r.status)}</td><td>${esc(r.trigger)}</td><td>${esc(r.started||'')}</td><td>${r.duration??0}s</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No runs match these filters.</td></tr>');
+ $('loadOlderRuns').disabled=historyLoading||!historyHasMore;
+ $('loadOlderRuns').textContent=historyLoading?'Loading…':historyHasMore?'Load older runs':'No older runs';
+}
+async function loadOlderRuns(){
+ if(historyLoading||!historyHasMore)return;
+ const rows=historyRows(),beforeId=rows.length?Math.min(...rows.map(run=>run.id)):null;
+ if(beforeId===null){historyHasMore=false;renderHistory();return}
+ historyLoading=true;renderHistory();
+ try{
+  const page=await api(`/api/runs?before_id=${beforeId}&limit=50`);
+  const known=new Set(olderHistoryRuns.map(run=>run.id));
+  olderHistoryRuns.push(...page.runs.filter(run=>!known.has(run.id)));
+  historyHasMore=page.runs.length===50;
+ }catch(error){toast(error.message)}
+ finally{historyLoading=false;renderHistory()}
+}
+function openRun(id){selectedRun=id;selectedTask=null;showPage('history')}
+async function selectRun(id){selectedRun=id;selectedTask=null;renderHistory();await renderRunDetail()}
+function nodeColor(status){return statusColor(status)}
+async function renderRunDetail(){
+ if(!selectedRun){$('runDetail').style.display='none';return}
+ const runId=selectedRun,request=++runDetailRequest;
+ const errorsPromise=api('/api/runs/'+runId+'/errors?view=dashboard').catch(error=>({message:error.message}));
+ let d;
+ try{d=await api('/api/run/'+runId+'?view=dashboard')}catch(error){
+  if(request!==runDetailRequest||activePage!=='history')return;
+  $('runDetail').style.display='block';$('runTitle').textContent=`Run #${runId}`;
+  $('runSummary').textContent=error.message;
+  $('rerunButton').disabled=true;$('resumeRunButton').hidden=true;
+  for(const id of ['graph','taskDetails','taskLogs','attempts','runRecordCounts','runErrors'])$(id).textContent='';
+  return;
+ }
+ if(request!==runDetailRequest||activePage!=='history')return;
+ $('runDetail').style.display='block';$('runTitle').textContent=`Run #${d.run.id} · ${d.run.pipeline} · ${d.run.status}`;
+ const isStream=d.run.category==='stream'||stateData?.pipelines?.some(p=>p.name===d.run.pipeline&&p.kind==='stream');
+ $('rerunButton').disabled=!['success','failed','stopped'].includes(d.run.status);
+ $('rerunButton').textContent=isStream?'Continue from checkpoint':'Rerun from start';
+ $('resumeRunButton').hidden=!(isStream&&d.run.interrupted&&d.run.status==='failed');
+ $('runSummary').textContent=[d.run.category,recoveryLabels[d.run.recovery_mode],
+  d.run.source_run_id==null?'':'From run #'+d.run.source_run_id,
+  d.run.duration==null?'':d.run.duration+' s',d.run.error,d.graph_warning].filter(Boolean).join(' · ');
+ const labels={processed:'examined',successful:'accepted',failed:'rejected',skipped:'skipped',stored:'stored'};
+ $('runRecordCounts').textContent=d.tasks.map(task=>{
+  const counts=Object.entries(labels).filter(([key])=>Number.isInteger(task.metrics?.[key]))
+   .map(([key,label])=>task.metrics[key]+' '+label);
+  return counts.length?task.task+' ('+counts.join(', ')+')':'';
+ }).filter(Boolean).join(' | ');
+ $('runErrors').textContent='';
+ const tasks=d.tasks,nodeWidth=190,nodeHeight=94,gapX=90,gapY=34,padX=28,padY=26;
+ const byName=new Map(tasks.map(task=>[task.task,task])),remaining=new Set(tasks.map(task=>task.task)),layers=[];
+ while(remaining.size){
+  const layer=tasks.filter(task=>remaining.has(task.task)&&
+   (task.depends_on||[]).every(dep=>!byName.has(dep)||!remaining.has(dep)));
+  if(!layer.length){layers.push(tasks.filter(task=>remaining.has(task.task)));break}
+  layers.push(layer);layer.forEach(task=>remaining.delete(task.task));
+ }
+ const rowCount=Math.max(1,...layers.map(layer=>layer.length));
+ const w=Math.max(850,padX*2+layers.length*nodeWidth+Math.max(0,layers.length-1)*gapX);
+ const h=Math.max(210,padY*2+rowCount*nodeHeight+Math.max(0,rowCount-1)*gapY);
+ const positions=new Map();
+ layers.forEach((layer,column)=>{
+  const yOffset=(rowCount-layer.length)*(nodeHeight+gapY)/2;
+  layer.forEach((task,row)=>positions.set(task.task,{
+   x:padX+column*(nodeWidth+gapX),
+   y:padY+yOffset+row*(nodeHeight+gapY),
+  }));
+ });
+ const edges=tasks.flatMap(task=>(task.depends_on||[]).map(dependency=>{
+  const source=positions.get(dependency),target=positions.get(task.task);
+  if(!source||!target)return '';
+  const startX=source.x+nodeWidth,startY=source.y+nodeHeight/2;
+  const endX=target.x,endY=target.y+nodeHeight/2,curve=Math.max(36,(endX-startX)/2);
+  return `<path class="graph-edge" d="M ${startX} ${startY} C ${startX+curve} ${startY}, ${endX-curve} ${endY}, ${endX} ${endY}" fill="none" stroke="var(--muted)" stroke-width="2" marker-end="url(#dag-arrow)"><title>${esc(task.task)} depends on ${esc(dependency)}</title></path>`;
+ })).join('');
+ const nodes=tasks.map(task=>{
+  const position=positions.get(task.task),shortName=task.task.length>24?task.task.slice(0,21)+'…':task.task;
+  return `<g class="graph-node ${esc(task.status)}" data-task="${esc(task.task)}" tabindex="0" aria-label="${esc(task.task)}: ${esc(statusLabel(task.status))}. ${esc(statusDescription(task.status))}" transform="translate(${position.x} ${position.y})"><title>${esc(task.task)}: ${esc(statusDescription(task.status))}</title><rect width="${nodeWidth}" height="${nodeHeight}" rx="10" stroke="${nodeColor(task.status)}"/><circle cx="18" cy="20" r="6" fill="${nodeColor(task.status)}"/><text x="32" y="24" font-size="12" font-weight="700">${esc(shortName)}</text><text x="12" y="50" font-size="11">${esc(statusLabel(task.status))}</text><text x="12" y="73" font-size="10" fill="var(--muted)">attempt ${task.attempt}${task.duration==null?'':' · '+task.duration+' s'}</text></g>`;
+ }).join('');
+ $('graph').innerHTML=tasks.length?`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" style="width:${w}px;height:${h}px" role="img" aria-label="Task dependency graph; nodes are arranged by dependency depth and colored by execution status"><defs><marker id="dag-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="var(--muted)"/></marker></defs>${edges}${nodes}</svg><div class="status-legend">${statusLegend(TASK_STATUSES)}</div>`:'<p class="muted">No tasks were recorded for this run.</p>';
+ document.querySelectorAll('.graph-node').forEach(node=>{
+  node.onclick=()=>{selectedTask=node.dataset.task;renderTaskLogs(d)};
+  node.onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();node.onclick()}};
+ });
+ renderTaskLogs(d);
+ const errors=await errorsPromise;
+ if(request===runDetailRequest&&activePage==='history'){
+  $('runErrors').textContent=errors.message||(errors.errors||[]).slice(0,5).map(e=>'Row '+e.row_number+' '+e.error).join(' | ');
+ }
+}
+function renderTaskLogs(d){
+ const task=d.tasks.find(item=>item.task===selectedTask);
+ if(!task){
+  $('taskDetails').innerHTML='<div class="muted">Select a task in the workflow graph to inspect its execution details.</div>';
+ }else{
+  const details=[['Task',task.task],['Status',statusLabel(task.status)],['Attempt',task.attempt??0],['Started',task.started||'—'],['Ended',task.ended||'—'],['Duration',task.duration==null?'—':task.duration+' s'],['Dependencies',(task.depends_on||[]).join(', ')||'None']];
+  if(task.error)details.push(['Error',task.error]);
+  const labels={processed:'Examined',successful:'Accepted',failed:'Rejected',skipped:'Skipped',stored:'Stored',
+   output_rows:'Output rows',quarantined:'Quarantined',quality_score:'Quality score',products_loaded:'Products loaded',orders_loaded:'Orders loaded'};
+  const metrics=Object.entries(labels).filter(([key])=>Number.isFinite(task.metrics?.[key]));
+  $('taskDetails').innerHTML=details.map(([label,value])=>`<div class="task-detail"><b>${esc(label)}</b>${esc(value)}</div>`).join('')+
+   (metrics.length?`<div class="task-detail"><b>Task metrics</b><dl class="task-metrics">${metrics.map(([key,label])=>`<dt>${esc(label)}</dt><dd>${task.metrics[key].toLocaleString()}</dd>`).join('')}</dl></div>`:'');
+ }
+ const attempts=d.attempts.filter(a=>!selectedTask||a.task===selectedTask);
+ $('attempts').innerHTML=attempts.map(a=>`<div class="attempt ${esc(a.status)}"><b>${esc(a.task)} attempt ${a.attempt}</b> · ${esc(a.status)} · ${esc(a.started||'')} → ${esc(a.ended||'')} · ${esc(a.error||'')}</div>`).join('')||'<div class="muted">No attempts.</div>';
+ const logs=d.logs.filter(l=>!selectedTask||l.task===selectedTask);
+ $('taskLogs').innerHTML=logs.map(l=>`<div><span class="muted">${hms(l.ts)}</span> [${esc(l.task)}] ${esc(l.msg)}</div>`).join('')||'<div class="muted">No task logs. Click a graph node to filter.</div>';
+}
+function lineageLabel(value){
+ const reference=String(value||'');
+ if(/^[a-z][a-z0-9+.-]*:\/\//i.test(reference))return 'External source';
+ return reference.split(/[\\/]/).pop();
+}
+function renderTables(){
+ $('blockedTable').innerHTML=`<tr><th>IP</th><th>Reason</th><th>Time</th><th>Playbook run</th></tr>`+(stateData.blocked_ips.map(x=>`<tr><td>${esc(x.ip)}</td><td>${esc(x.reason)}</td><td>${hms(x.ts)}</td><td>${x.playbook_run_id??'-'}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No blocked IPs.</td></tr>');
+ $('ticketsTable').innerHTML=`<tr><th>#</th><th>Alert</th><th>Title</th><th>Severity</th><th>Risk</th><th>Status</th><th>Time</th></tr>`+(stateData.tickets.map(t=>`<tr><td>${t.id}</td><td>${t.alert_id}</td><td>${esc(t.title)}</td><td>${badge(t.severity)}</td><td>${t.risk_score??'—'}</td><td>${badge(t.status)}</td><td>${hms(t.ts)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No tickets.</td></tr>');
+ $('auditTable').innerHTML=`<tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>ID</th></tr>`+(stateData.audit.map(a=>`<tr><td>${hms(a.ts)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.entity)}</td><td>${esc(a.entity_id)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No audit records.</td></tr>');
+ $('lineageTable').innerHTML=`<tr><th>Task</th><th>Source</th><th>Target</th><th>Operation</th></tr>`+((stateData.lineage||[]).map(x=>`<tr><td>${esc(x.task)}</td><td>${esc(lineageLabel(x.source))}</td><td>${esc(lineageLabel(x.target))}</td><td>${esc(x.operation)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">No lineage recorded yet. Run an ETL or ELT pipeline to record lineage.</td></tr>');
+ $('qualityTable').innerHTML=`<tr><th>Time</th><th>Task</th><th>Check</th><th>Status</th><th>Measured score / value</th><th>Threshold</th><th>Details</th></tr>`+(stateData.quality||[]).map(x=>`<tr><td>${hms(x.ts)}</td><td>${esc(x.task)}</td><td>${esc(x.check_name)}</td><td>${badge(x.status)}</td><td>${x.metric??'—'}</td><td>${x.threshold??'—'}</td><td>${esc(x.details||'')}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">Run a quality workflow to record checks.</td></tr>';
+ $('contractsTable').innerHTML=`<tr><th>Task</th><th>Input contract</th><th>Output contract</th></tr>`+(stateData.contracts||[]).map(x=>`<tr><td>${esc(x.task)}</td><td><code>${esc(x.input_contract)}</code></td><td><code>${esc(x.output_contract)}</code></td></tr>`).join('');
+ $('metricsTable').innerHTML=`<tr><th>Pipeline</th><th>Runs</th><th>Success</th><th>Failed</th><th>Success rate</th><th>Average s</th><th>P95 s</th></tr>`+(stateData.metrics.pipelines||[]).map(x=>`<tr><td>${esc(x.pipeline)}</td><td>${x.runs}</td><td>${x.success}</td><td>${x.failed}</td><td>${x.success_rate}%</td><td>${x.avg_duration_s}</td><td>${x.p95_duration_s}</td></tr>`).join('');
+ $('registryTable').innerHTML=`<tr><th>Name</th><th>Version</th><th>Kind</th><th>Tasks</th><th>Description</th><th>Last modified</th></tr>`+(stateData.registry||[]).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.version)}</td><td>${esc(x.kind)}</td><td>${x.task_count}</td><td>${esc(x.description)}</td><td>${esc(x.last_modified)}</td></tr>`).join('');
+}
+function renderDatasetRows(headers,rows){
+ const visible=headers.slice(0,8);
+ const heading=visible.map(name=>`<th>${esc(name)}</th>`).join('');
+ $('datasetPreview').innerHTML=`<tr><th>#</th>${heading}<th>Full record</th></tr>`+
+  (rows.map((row,index)=>`<tr><td>${row.row_number??index+1}</td>${visible.map(name=>`<td>${esc(row.payload?row.payload[name]:row[name])}</td>`).join('')}<td class="dataset-record">${esc(JSON.stringify(row.payload||row))}</td></tr>`).join('')||`<tr><td colspan="${visible.length+2}" class="empty">No records loaded yet.</td></tr>`);
+}
+async function loadSampleDemos(){
+ try{
+  const [catalog,datasets]=await Promise.all([api('/api/sample-data'),api('/api/datasets')]);
+  sampleCatalog=catalog.samples||[];
+  const select=$('sampleDatasetSelect'),previous=select.value;
+  select.innerHTML=sampleCatalog.map(item=>`<option value="${esc(item.sample_id)}" ${item.sample_id===previous?'selected':''}>${esc(item.sample_id)} · ${Number(item.row_count).toLocaleString()} rows · ${esc(item.format)}</option>`).join('');
+  if(!sampleCatalog.some(item=>item.sample_id===select.value)&&sampleCatalog.length)select.value=sampleCatalog[0].sample_id;
+  const outputs=(datasets.datasets||[]).filter(item=>item.source_kind==='workflow');
+  $('sampleOutputsTable').innerHTML='<tr><th>Output dataset</th><th>Status</th><th>Rows</th><th>Schema</th></tr>'+
+   (outputs.map(item=>`<tr><td><button data-output-dataset="${esc(item.id)}">${esc(item.name)}</button></td><td>${badge(item.status)}</td><td>${Number(item.row_count).toLocaleString()}</td><td>${esc((item.headers||[]).join(', '))}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Workflow outputs will appear here after a demo run.</td></tr>');
+  $('sampleOutputsTable').querySelectorAll('[data-output-dataset]').forEach(button=>button.onclick=()=>{
+   showPage('data');selectDataset(button.dataset.outputDataset);
+  });
+ }catch(error){$('sampleDemoStatus').textContent=error.message}
+}
+async function importSampleDataset(){
+ const sample_id=$('sampleDatasetSelect').value;
+ if(!sample_id){toast('Choose a sample dataset first.');return}
+ try{
+  const result=await api('/api/sample-data/import',{method:'POST',body:JSON.stringify({sample_id})});
+  activeDataset=result.dataset;
+  await loadDatasets();await selectDataset(activeDataset.id);
+  $('sampleDemoStatus').textContent=`Catalogued ${activeDataset.name} (${result.preview.length} preview rows).`;
+ }catch(error){$('sampleDemoStatus').textContent=error.message;toast(error.message)}
+}
+async function runSampleDemo(){
+ const mode=$('sampleMode').value,sample_id=$('sampleDatasetSelect').value;
+ const body={mode};
+ if(['generic_ingest','incremental'].includes(mode))body.sample_id=sample_id;
+ if(mode==='incremental')body.incremental_field='updated_at';
+ if(mode==='csv_replay'){body.limit=20;body.batch_size=2;body.interval=0.05}
+ try{
+  const result=await api('/api/sample-data/run',{method:'POST',body:JSON.stringify(body)});
+  if(result.published!==undefined){
+   $('sampleDemoStatus').textContent=`Published ${result.published} events to ${result.topic}.`;
+   await loadSampleDemos();return;
+  }
+  selectedRun=result.run_id;selectedTask=null;
+  $('sampleDemoStatus').textContent=`Started ${result.pipeline} as run #${result.run_id}.`;
+  showPage('history');
+ }catch(error){$('sampleDemoStatus').textContent=error.message;toast(error.message)}
+}
+async function loadDatasets(){
+ try{
+  const [result,config]=await Promise.all([api('/api/datasets'),api('/api/config?view=data_import')]),datasets=result.datasets||[];
+  const maxBytes=Number(config.data_upload_max_bytes||0);
+  $('databaseSource').innerHTML=(config.database_sources||[]).map(name=>'<option>'+esc(name)+'</option>').join('');
+  $('uploadLimit').textContent=maxBytes>0?`Maximum size: ${(maxBytes/1048576).toFixed(1)} MiB`:'No configured size limit (limited by available storage)';
+  $('datasetSelect').innerHTML='<option value="">Select a dataset</option>'+datasets.map(d=>`<option value="${esc(d.id)}" ${activeDataset&&d.id===activeDataset.id?'selected':''}>${esc(d.name)} · ${d.row_count} rows · ${esc(d.status)}</option>`).join('');
+  $('datasetsTable').innerHTML=`<tr><th>Name</th><th>Format</th><th>Source</th><th>Status</th><th>Rows</th><th>Schema</th><th>Created</th></tr>`+(datasets.map(d=>`<tr><td><button onclick="selectDataset('${esc(d.id)}')">${esc(d.name)}</button></td><td>${esc(d.format)}</td><td>${esc(d.source_kind)}</td><td>${badge(d.status)}</td><td>${d.row_count}</td><td>${esc((d.headers||[]).join(', '))}</td><td>${esc(d.created_at)}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">No datasets yet.</td></tr>');
+  if(activeDataset){
+   const current=datasets.find(d=>d.id===activeDataset.id);
+   if(current){activeDataset={...activeDataset,...current};renderDatasetSummary()}
+  }
+  updateDatasetIngestControl();
+ }catch(error){toast(error.message)}
+}
+function renderDatasetSummary(){
+ if(!activeDataset)return;
+ $('datasetSummary').innerHTML=`<b>${esc(activeDataset.name)}</b> · ${esc(activeDataset.format.toUpperCase())} · ${esc(activeDataset.status)} · ${activeDataset.row_count} stored records`;
+}
+async function selectDataset(id){
+ const selection=++datasetSelection;
+ activeDataset=null;$('datasetEditor').style.display='none';updateDatasetIngestControl();
+ $('datasetSelect').value=id;
+ $('datasetSummary').textContent=id?'Loading dataset…':'Choose a dataset to preview its records.';
+ if(!id)return;
+ try{
+  const result=await api('/api/datasets/'+encodeURIComponent(id));
+  if(selection!==datasetSelection)return;
+  activeDataset=result.dataset;$('datasetEditor').style.display='block';renderDatasetSummary();
+  for(const [field,input] of [['timestamp','mapTimestamp'],['source','mapSource'],['category','mapCategory'],['score','mapScore']]){
+   const selected=activeDataset.mapping[field]||'';
+   $(input).innerHTML='<option value="">Not mapped</option>'+activeDataset.headers.map(column=>`<option value="${esc(column)}" ${column===selected?'selected':''}>${esc(column)}</option>`).join('');
+  }
+  $('incrementalField').innerHTML='<option value="">Disabled</option>'+activeDataset.headers.map(column=>`<option value="${esc(column)}">${esc(column)}</option>`).join('');
+  const keys=activeDataset.key_columns||[];
+  $('datasetKeys').innerHTML=activeDataset.headers.map(column=>'<option '+(keys.includes(column)?'selected':'')+'>'+esc(column)+'</option>').join('');
+  $('datasetKeys').disabled=Boolean(activeDataset.row_count);
+  renderDatasetRows(activeDataset.headers,result.preview||[]);
+  await Promise.all([loadDatasetRules(),loadDatasetTickets(),loadIngestionHistory()]);
+  if(activeDataset?.id===id&&activeDataset.row_count)await loadDatasetRecords();
+  updateDatasetIngestControl();
+ }catch(error){if(selection===datasetSelection){$('datasetSummary').textContent=error.message;toast(error.message)}}
+}
+async function uploadDataset(){
+ const file=$('datasetFile').files[0];
+ if(!file){toast('Choose a CSV or JSON file first.');return}
+ try{
+  const config=await api('/api/config?view=data_import'),maxBytes=Number(config.data_upload_max_bytes||0);
+  if(maxBytes>0&&file.size>maxBytes){toast(`File is too large (${(file.size/1048576).toFixed(1)} MiB). Limit: ${(maxBytes/1048576).toFixed(1)} MiB.`);return}
+  const uploadUrl=`/api/datasets/upload?filename=${encodeURIComponent(file.name)}`;
+  const response=await fetchApp(uploadUrl,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream'},body:file});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'Upload failed');
+  toast('Dataset uploaded and validated');activeDataset=result.dataset;
+  await loadDatasets();await selectDataset(activeDataset.id);
+ }catch(error){toast(error.message)}
+}
+async function createRestDataset(){
+ const name=$('restName').value.trim(),url=$('restUrl').value.trim();
+ try{
+  const result=await api('/api/datasets/rest',{method:'POST',body:JSON.stringify({name,url})});
+  toast('REST source connected');activeDataset=result.dataset;
+  await loadDatasets();await selectDataset(activeDataset.id);
+ }catch(error){toast(error.message)}
+}
+async function createDatabaseDataset(){
+ try{
+  const result=await api('/api/datasets/database',{method:'POST',body:JSON.stringify({
+   name:$('databaseName').value.trim(),source:$('databaseSource').value})});
+  activeDataset=result.dataset;
+  await loadDatasets();
+  await selectDataset(activeDataset.id);
+ }catch(error){toast(error.message)}
+}
+async function loadIngestionHistory(){
+ if(!activeDataset)return;
+ const {id}=activeDataset;
+ const result=await api('/api/datasets/'+encodeURIComponent(id)+'/history');
+ if(activeDataset?.id!==id)return;
+ $('ingestionHistory').innerHTML='<tr><th>Run</th><th>Status</th><th>Processed</th><th>Successful</th><th>Rejected</th><th>Error</th><th>Action</th></tr>'+
+  (result.ingestions.map(item=>'<tr><td>#'+item.run_id+'</td><td>'+badge(item.status)+'</td><td>'+item.processed+'</td><td>'+item.successful+'</td><td>'+item.failed+'</td><td>'+esc(item.error||'')+'</td><td>'+
+   (item.failed&&item.status!=='processing'?'<button data-failed-run="'+item.run_id+'">Retry rejected rows</button>':'')+
+   '</td></tr>').join('')||'<tr><td colspan="7">No ingestion runs yet.</td></tr>');
+ $('ingestionHistory').querySelectorAll('[data-failed-run]').forEach(button=>{
+  button.onclick=()=>ingestDataset(Number(button.dataset.failedRun));
+ });
+}
+async function saveDatasetMapping(){
+ if(!activeDataset)return;
+ const {id}=activeDataset;
+ const mapping={timestamp:$('mapTimestamp').value||null,source:$('mapSource').value||null,category:$('mapCategory').value||null,score:$('mapScore').value||null};
+ const key_columns=[...$('datasetKeys').selectedOptions].map(option=>option.value);
+ const result=await api('/api/datasets/'+encodeURIComponent(id)+'/mapping',{method:'POST',body:JSON.stringify({mapping,key_columns})});
+ if(activeDataset?.id===id){activeDataset=result.dataset;renderDatasetSummary()}
+ toast('Mapping saved');
+}
+function updateRuleOperator(){
+ const category=$('ruleField').value==='category';
+ $('ruleValueLabel').innerHTML=category?'Category value<input id="ruleValue" type="text" placeholder="e.g. critical">':'Threshold<input id="ruleValue" type="number" step="any" placeholder="e.g. 80">';
+}
+async function saveDatasetRule(){
+ if(!activeDataset)return;
+ const field=$('ruleField').value,value=$('ruleValue').value;
+ try{
+  await api(`/api/datasets/${encodeURIComponent(activeDataset.id)}/rules`,{method:'POST',body:JSON.stringify({field,operator:field==='score'?'gte':'eq',value,action:$('ruleAction').value})});
+  toast('Rule added');await loadDatasetRules();
+ }catch(error){toast(error.message)}
+}
+async function loadDatasetRules(){
+ if(!activeDataset)return;
+ const {id}=activeDataset;
+ const result=await api(`/api/datasets/${encodeURIComponent(id)}/rules`);
+ if(activeDataset?.id!==id)return;
+ $('datasetRules').innerHTML=(result.rules||[]).map(rule=>`<div>Rule #${rule.id}: <b>${esc(rule.field)} ${rule.operator==='gte'?'>=':'=='} ${esc(rule.rule_value)}</b> → ${esc(rule.action)}</div>`).join('')||'No rules configured.';
+}
+async function loadDatasetRecords(){
+ if(!activeDataset)return;
+ const {id,headers}=activeDataset;
+ const result=await api(`/api/datasets/${encodeURIComponent(id)}/records?limit=20`);
+ if(activeDataset?.id===id)renderDatasetRows(headers,result.records||[]);
+}
+async function loadDatasetTickets(){
+ if(!activeDataset)return;
+ const {id}=activeDataset;
+ const result=await api('/api/dataset-tickets');
+ if(activeDataset?.id!==id)return;
+ const tickets=(result.tickets||[]).filter(ticket=>ticket.dataset_id===id);
+ $('datasetTickets').innerHTML=`<tr><th>#</th><th>Event</th><th>Title</th><th>Status</th><th>Created</th></tr>`+(tickets.map(ticket=>`<tr><td>${ticket.id}</td><td>${ticket.event_id}</td><td>${esc(ticket.title)}</td><td>${badge(ticket.status)}</td><td>${esc(ticket.created_at)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">No rule-generated tickets.</td></tr>');
+}
+async function ingestDataset(retryRunId){
+ if(!activeDataset||datasetIngestStarting||activeGenericIngestId()||datasetRunId)return;
+ const {id,name}=activeDataset;
+ datasetIngestStarting=true;updateDatasetIngestControl();
+ try{
+  const ingestBody={error_policy:$('ingestPolicy').value,quality:parseParams('ingestQuality'),retry_errors_from:retryRunId};
+  if(!retryRunId&&$('incrementalField').value)ingestBody.incremental_field=$('incrementalField').value;
+  await saveDatasetMapping();
+  const result=await api(`/api/datasets/${encodeURIComponent(id)}/ingest`,{method:'POST',body:JSON.stringify(ingestBody)});
+  datasetRunId=result.run_id;$('datasetRunStatus').textContent=`Ingestion run #${result.run_id} started for ${name}.`;
+  $('datasetViewRun').hidden=false;$('datasetViewRun').onclick=()=>openRun(result.run_id);
+  toast(`Ingestion started for ${name}`);refresh();
+ }catch(error){toast(error.message);refresh()}
+ finally{datasetIngestStarting=false;updateDatasetIngestControl()}
+}
+function parseParams(id){
+ const value=JSON.parse($(id).value.trim()||'{}');
+ if(!value||Array.isArray(value)||typeof value!=='object')throw new Error('Parameters must be a JSON object');
+ return value;
+}
+function selectedWorkflow(){
+ return stateData?.pipelines.find(pipeline=>pipeline.name===$('workflowSelect').value);
+}
+function openDatasetWorkflows(){
+ if(!activeDataset)return;
+ preferredWorkflowDataset=activeDataset.id;openDatasetPipeline=true;
+ showPage('workflows');
+}
+async function loadWorkflowDatasets(){
+ try{
+  const result=await api('/api/datasets');
+  workflowDatasets=result.datasets||[];
+  if(activePage==='workflows')renderWorkflowDatasets();
+ }catch(error){toast(error.message)}
+}
+function renderWorkflowDatasets(){
+ const spec=selectedWorkflow()?.parameters?.dataset_id;
+ $('workflowDatasetPicker').hidden=!spec;
+ if(!spec)return;
+ const select=$('workflowDataset'),previous=preferredWorkflowDataset||select.value;
+ const matches=workflowDatasets.filter(dataset=>
+  (!spec.formats||(spec.formats.includes(dataset.format)&&['upload','sample'].includes(dataset.source_kind)))&&
+  (spec.required_columns||[]).every(column=>dataset.headers.includes(column)));
+ select.replaceChildren(new Option(spec.required?'Choose a dataset':'Use the workflow’s default source',''),
+  ...matches.map(dataset=>new Option(`${dataset.name} · ${dataset.format.toUpperCase()}`,dataset.id)));
+ if(matches.some(dataset=>dataset.id===previous))select.value=previous;
+ select.onchange=()=>{preferredWorkflowDataset=select.value};
+}
+function selectWorkflow(){
+ const pipeline=selectedWorkflow();
+ renderWorkflowDatasets();
+ if(!pipeline)return;
+ $('scheduleInterval').value=pipeline.schedule?.every_s??0;
+ $('scheduleCron').value=pipeline.schedule?.cron||'';
+ $('scheduleEnabled').checked=Boolean(pipeline.schedule?.enabled);
+ $('schedulePaused').checked=Boolean(pipeline.schedule?.paused);
+ $('workflowParameters').textContent=Object.entries(pipeline.parameters||{}).map(([name,spec])=>
+  name+' ('+spec.type+(spec.required&&!('default' in spec)?', required':'')+')').join(', ');
+ $('runParams').value='{}';
+ $('pipelineName').value=pipeline.template?pipeline.name:'';
+ $('pipelineTemplate').value=pipeline.template||pipeline.name;
+ $('pipelineDefaults').value=JSON.stringify(Object.fromEntries(Object.entries(pipeline.parameters||{})
+  .filter(([,spec])=>'default' in spec).map(([key,spec])=>[key,spec.default])),null,2);
+ const template=stateData.pipelines.find(item=>item.name===pipeline.template);
+ const keys=['retries','timeout','priority'];
+ $('pipelineTasks').value=JSON.stringify(Object.fromEntries(pipeline.tasks.flatMap(task=>{
+  const original=template?.tasks.find(item=>item.name===task.name);
+  const overrides=original?keys.filter(key=>original[key]!==task[key]).map(key=>[key,task[key]]):[];
+  return overrides.length?[[task.name,Object.fromEntries(overrides)]]:[];
+ })),null,2);
+}
+function filterWorkflows(pipeline){
+ const name=pipeline.template||pipeline.name;
+ if(workflowKind==='backfill')return /^(backfill|reprocess)_/.test(name);
+ if(workflowKind==='etl')return ['etl_cyber','elt_cyber','sample_customers_orders_etl','sample_products_orders_elt'].includes(name);
+ if(workflowKind==='quality')return ['data_quality_demo','sample_data_quality'].includes(name);
+ return workflowKind==='all'||pipeline.kind===workflowKind;
+}
+function updateOptions(select,items){
+ const previous=select.value;
+ const names=items.map(item=>item.name);
+ if([...select.options].map(option=>option.value).join('|')!==names.join('|')){
+  select.replaceChildren(...items.map(item=>new Option(item.name,item.name)));
+  if(names.includes(previous))select.value=previous;
+  return previous!==select.value;
+ }
+ return false;
+}
+function renderWorkflows(){
+ const pipelines=stateData.pipelines.filter(filterWorkflows);
+ $('workflowTitle').textContent=({all:'Pipelines',batch:'Batch processing',backfill:'Backfill and reprocessing',etl:'ETL and ELT',quality:'Data quality'})[workflowKind];
+ $('workflowTable').innerHTML='<tr><th>Pipeline</th><th>Category</th><th>Tasks and dependencies</th><th>Latest status</th></tr>'+
+  (pipelines.map(pipeline=>'<tr><td><button data-pipeline="'+esc(pipeline.name)+'">'+esc(pipeline.name)+'</button></td><td>'+esc(pipeline.kind)+'</td><td>'+
+   pipeline.tasks.map(task=>esc(task.name)+(task.depends_on.length?' ? '+esc(task.depends_on.join(', ')):'')).join('<br>')+'</td><td>'+
+   (pipeline.last?badge(pipeline.last.status):'No runs')+'</td></tr>').join('')||'<tr><td colspan="4">No pipelines match.</td></tr>');
+ $('workflowTable').querySelectorAll('[data-pipeline]').forEach(button=>button.onclick=()=>{
+  $('workflowSelect').value=button.dataset.pipeline;selectWorkflow();
+ });
+ updateOptions($('pipelineTemplate'),stateData.pipelines.filter(p=>!p.template));
+ const workflowChanged=updateOptions($('workflowSelect'),pipelines);
+ if(openDatasetPipeline&&pipelines.some(pipeline=>pipeline.name==='generic_ingest')){
+  openDatasetPipeline=false;$('workflowSelect').value='generic_ingest';selectWorkflow();
+ }else if(workflowChanged)selectWorkflow();
+ const pipeline=selectedWorkflow();
+ $('workflowRun').disabled=!pipeline||Boolean(pipeline.active_run);
+ $('workflowStop').disabled=!pipeline?.active_run;
+}
+async function workflowRequest(path,body){
+ try{
+  const result=await api(path,{method:'POST',body:JSON.stringify(body)});
+  $('workflowMessage').textContent=result.run_id?'Started run #'+result.run_id:'Saved';
+  await refresh();
+  return result;
+ }catch(error){$('workflowMessage').textContent=error.message;toast(error.message)}
+}
+async function runWorkflow(){
+ try{
+  const pipeline=selectedWorkflow(),params=parseParams('runParams');
+  const datasetId=$('workflowDataset').value;
+  if(pipeline.parameters?.dataset_id&&datasetId)params.dataset_id=datasetId;
+  const result=await workflowRequest('/api/trigger',{pipeline:pipeline.name,params});
+  if(result?.run_id)openRun(result.run_id);
+ }
+ catch(error){toast(error.message)}
+}
+function stopWorkflow(){
+ const current=selectedWorkflow();
+ if(current?.kind==='playbook'&&current.active_run){stopPlaybook(current.name);return}
+ if(current?.active_run)workflowRequest('/api/stop',{run_id:current.active_run});
+}
+function saveWorkflowSchedule(){
+ workflowRequest('/api/schedule',{pipeline:$('workflowSelect').value,every_s:Number($('scheduleInterval').value),
+  enabled:$('scheduleEnabled').checked,paused:$('schedulePaused').checked,cron:$('scheduleCron').value.trim()});
+}
+function configureWorkflow(){
+ try{workflowRequest('/api/pipelines',{name:$('pipelineName').value.trim(),template:$('pipelineTemplate').value,params:parseParams('pipelineDefaults'),tasks:parseParams('pipelineTasks')})}
+ catch(error){toast(error.message)}
+}
+const recoveryLabels={
+ full_rerun:'Full rerun',stream_continuation:'Continued from checkpoint',
+ resume_from_checkpoint:'Resumed interrupted stream',replay_from_beginning:'Replayed from beginning',
+ pause:'Stream paused',unpause:'Stream unpaused'
+};
+const streamHealthLabels={
+ idle:'Idle',queued:'Queued',starting:'Waiting for first checkpoint',healthy:'Healthy',
+ paused:'Paused',stopping:'Stopping',stopped:'Stopped',completed:'Completed',
+ unhealthy:'Unhealthy',needs_replay:'Legacy checkpoint requires review'
+};
+async function retrySelected(resume=false){
+ const result=await post('/api/runs/'+(resume?'resume':'rerun'),{run_id:selectedRun});
+ if(result?.run_id){
+  toast((recoveryLabels[result.mode]||'Started')+' #'+result.run_id);
+  await selectRun(result.run_id);
+ }
+}
+async function loadStream(){
+ if(!stateData)return;
+ updateOptions($('streamSelect'),stateData.pipelines.filter(p=>p.kind==='stream'));
+ const name=$('streamSelect').value;
+ if(!name)return;
+ try{
+  const stream=await api('/api/streams?view=dashboard&pipeline='+encodeURIComponent(name));
+  if($('streamSelect').value!==name)return;
+  const active=['queued','running','paused','stopping'].includes(stream.state);
+  $('streamStart').disabled=active||stream.migration_blocked;
+  $('streamStart').textContent=stream.has_checkpoint?'Continue stream':'Start stream';
+  $('streamReplay').disabled=active;
+  $('streamStop').disabled=!active||stream.state==='stopping';
+  $('streamPause').disabled=stream.state!=='running'||Boolean(stream.limit);
+  $('streamResume').disabled=stream.state!=='paused';
+  const health=streamHealthLabels[stream.health]||stream.state;
+  const summary=stream.run_id?'Run #'+stream.run_id+' · '+health:health;
+  $('streamSummary').innerHTML='<p>'+esc(summary)+'</p><p>Accepted '+stream.processed_count.toLocaleString()+
+   ' · Rejected '+stream.failed_count.toLocaleString()+' · '+stream.throughput+' records/s</p><p>Latest activity '+
+   esc(stream.updated_at||'—')+'</p>'+
+   (stream.migration_blocked?'<p>Saved progress is unavailable. Choose Replay from beginning to start again.</p>':'')+
+   (stream.error?'<p>'+esc(stream.error)+'</p>':'');
+ }catch(error){if($('streamSelect').value===name)$('streamSummary').textContent=error.message}
+}
+async function streamAction(action){
+ const body={pipeline:$('streamSelect').value};
+ if(action==='replay'){
+  body.confirm=window.confirm('Replay '+body.pipeline+' from the beginning? The current checkpoint will be archived, and previous events will be retained.');
+  if(!body.confirm)return;
+ }
+ if(action==='start'||action==='replay')body.params={interval:Number($('streamInterval').value),batch_size:Number($('streamBatch').value),
+  limit:Number($('streamLimit').value),auto_restart:$('streamRestart').checked};
+ const result=await post('/api/streams/'+action,body);
+ if(result?.mode)toast((recoveryLabels[result.mode]||result.mode)+(result.run_id?' #'+result.run_id:''));
+ await loadStream();refresh();
+}
+async function loadExecutionLogs(){
+ const result=await api('/api/logs?view=dashboard');
+ $('logsTable').innerHTML='<tr><th>Time</th><th>Level</th><th>Task</th><th>Run</th><th>Message</th></tr>'+
+  (result.logs.map(log=>'<tr><td>'+esc(log.ts)+'</td><td>'+esc(log.level)+'</td><td>'+esc(log.task)+'</td><td>'+log.run_id+'</td><td>'+esc(log.msg)+'</td></tr>').join('')||'<tr><td colspan="5">No task logs yet.</td></tr>');
+}
+const kafkaStatusLabels={disabled:'Kafka is disabled.',missing_brokers:'Kafka connection is unconfigured.',
+ client_unavailable:'The Kafka client is unavailable.',connecting:'Connecting',connected:'Running',reconnecting:'Reconnecting',stopped:'Stopped'};
+function quarantineReason(value){
+ try{const reasons=JSON.parse(value);if(Array.isArray(reasons))return reasons.join(' · ')}catch{}
+ return value||'Validation failed';
+}
+async function loadManagementPage(){
+ if(activePage==='pools'){
+  const result=await api('/api/pools');
+  $('poolsTable').innerHTML='<tr><th>Name</th><th>Capacity</th><th>Description</th></tr>'+
+   (result.pools||[]).map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+row.capacity+'</td><td>'+esc(row.description||'')+'</td></tr>').join('');
+ }
+ if(activePage==='workers'){
+  const result=await api('/api/workers');
+  $('workersSummary').textContent='Queue size: '+result.queue_size+'; workers: '+(result.workers||[]).length+'; occupied allocations: '+(result.allocations||[]).length;
+ }
+ if(activePage==='kafka'){
+  const result=await api('/api/kafka?view=dashboard');
+  const configured=result.status==='configured';
+  const status=configured?(result.running?result.connection_state:'stopped'):result.status;
+  $('kafkaStart').disabled=!configured||result.running;
+  $('kafkaStop').disabled=!result.running;
+  $('kafkaDetails').innerHTML='<p>'+esc(kafkaStatusLabels[status]||'Kafka is unavailable.')+
+   '</p><p>Accepted '+result.accepted.toLocaleString()+' · Rejected '+result.rejected.toLocaleString()+
+   '</p><p>Latest activity '+esc(result.latest_activity||'—')+'</p>';
+ }
+ if(activePage==='quarantine'){
+  const result=await api('/api/quarantine?view=dashboard');
+  $('quarantineTable').innerHTML='<tr><th>Dataset</th><th>Run</th><th>Row</th><th>Status</th><th>Validation errors</th></tr>'+
+   ((result.quarantine||[]).map(row=>'<tr><td>'+esc(row.dataset_name||'—')+'</td><td>'+esc(row.run_id??'—')+'</td><td>'+esc(row.row_number??'—')+'</td><td>'+esc(row.resolution_status)+'</td><td>'+esc(quarantineReason(row.validation_errors))+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">No quarantined rows.</td></tr>');
+ }
+ if(activePage==='users'){
+  const result=await api('/api/users');
+  $('usersTable').innerHTML='<tr><th>Username</th><th>Role</th><th>Workspace</th><th>Active</th></tr>'+
+   (result.users||[]).map(row=>'<tr><td>'+esc(row.username)+'</td><td>'+esc(row.role)+'</td><td>'+esc(row.workspace_id||'')+'</td><td>'+row.active+'</td></tr>').join('');
+ }
+ if(activePage==='workspaces'){
+  const result=await api('/api/workspaces');
+  $('workspacesTable').innerHTML='<tr><th>Name</th><th>Created</th></tr>'+
+   (result.workspaces||[]).map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+esc(row.created_at)+'</td></tr>').join('');
+ }
+}
+async function createPool(){
+ const result=await post('/api/pools',{name:$('poolName').value,capacity:Number($('poolCapacity').value)});
+ toast('Pool saved');await loadManagementPage();
+}
+async function registerWorker(){
+ await post('/api/workers',{worker_id:$('workerId').value});
+ toast('Worker registered');await loadManagementPage();
+}
+async function createUser(){
+ await post('/api/users',{username:$('newUsername').value,password:$('newPassword').value,role:$('newRole').value});
+ toast('User created');await loadManagementPage();
+}
+async function createWorkspace(){
+ await post('/api/workspaces',{name:$('workspaceName').value});
+ toast('Workspace created');await loadManagementPage();
+}
+async function startKafka(){
+ try{await api('/api/kafka/start',{method:'POST',body:'{}'});toast('Kafka consumer started');await loadManagementPage()}
+ catch{toast('Could not start the Kafka consumer. Check its status and try again.')}
+}
+async function stopKafka(){
+ try{await api('/api/kafka/stop',{method:'POST',body:'{}'});await loadManagementPage()}
+ catch{toast('Could not stop the Kafka consumer. Check its status and try again.')}
+}
+async function loadBatch(){
+ const result=await api('/api/batch/pipelines');
+ const rows=result.pipelines||[];
+ $('batchPipelinesTable').innerHTML='<tr><th>Pipeline</th><th>Kind</th><th>Description</th></tr>'+
+  rows.map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+esc(row.kind||'batch')+'</td><td>'+esc(row.description||'')+'</td></tr>').join('');
+ updateOptions($('batchPipelineSelect'),rows);
+}
+async function startBatch(){
+ const pipeline=$('batchPipelineSelect').value;
+ if(!pipeline){$('batchStatus').textContent='No batch pipeline available.';return}
+ const result=await post('/api/batch/start',{pipeline,params:{}});
+ if(result?.run_id)$('batchStatus').textContent='Started run #'+result.run_id;
+}
+async function refresh(){
+ if(refreshing)return;
+ refreshing=true;
+ const page=activePage;
+ try{
+  const result=await api('/api/state?view='+encodeURIComponent(page));
+  if(activePage!==page)return;
+  stateData=result;
+  updateDatasetIngestControl();
+  if(activePage==='dashboard'){renderDashboard();await loadGenericDatasetSummary()}
+  if(activePage==='alerts')renderAlerts();
+  if(activePage==='playbooks')renderPlaybooks();
+  if(activePage==='workflows')renderWorkflows();
+  if(activePage==='streaming')await loadStream();
+  if(activePage==='history'){renderHistory();if(selectedRun)await renderRunDetail()}
+  if(['blocked','tickets','events','lineage','quality','contracts','metrics','registry'].includes(activePage))renderTables();
+  if(['pools','workers','kafka','quarantine','users','workspaces'].includes(activePage))await loadManagementPage();
+  if(activePage==='batch')await loadBatch();
+  if(activePage==='logs')await loadExecutionLogs();
+  if(datasetRunId){
+   const run=stateData.runs.find(item=>item.id===datasetRunId);
+   if(run){
+    $('datasetRunStatus').textContent='Ingestion run #'+run.id+' ? '+run.status;
+    if(['success','failed','stopped'].includes(run.status)){
+     datasetRunId=null;updateDatasetIngestControl();
+     if(activePage==='data'&&activeDataset)await Promise.all([loadDatasets(),loadDatasetRecords(),loadDatasetTickets(),loadIngestionHistory()]);
+    }
+   }
+  }
+  $('clock').textContent='Updated '+new Date().toLocaleTimeString();
+ }catch(error){$('clock').textContent=error.message}
+ finally{refreshing=false;if(activePage!==page)refresh()}
+}
+refresh();setInterval(()=>{if(!document.hidden)refresh()},3000);
+</script>
+</body>
+</html>

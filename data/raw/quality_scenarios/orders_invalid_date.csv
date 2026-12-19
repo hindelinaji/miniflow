@@ -1,0 +1,2 @@
+order_id,customer_id,order_date,product_id,quantity,unit_price,total_amount,status
+O_BAD_DATE,C000007,2025-99-99,P0006,5,47.49,237.45,completed

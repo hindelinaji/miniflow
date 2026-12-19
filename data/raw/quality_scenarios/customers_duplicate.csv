@@ -1,0 +1,3 @@
+customer_id,first_name,last_name,email,city,country,registration_date,status
+C000001,Avery,Jordan,customer000001@example.invalid,Northport,Exampleland,2023-01-01,inactive
+C000001,Avery,Jordan,customer000001@example.invalid,Northport,Exampleland,2023-01-01,inactive

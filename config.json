@@ -1,0 +1,18 @@
+{
+  "host": "127.0.0.1",
+  "port": 8090,
+  "stream_events_per_second": 2,
+  "log_level": "INFO",
+  "alert_risk_threshold": 60,
+  "retention_runs": 1000,
+  "data_upload_max_bytes": 0,
+  "data_api_max_bytes": 10485760,
+  "data_api_timeout_seconds": 10,
+  "data_ingest_batch_size": 500,
+  "cybersecurity_mapping": {
+    "timestamp": "Timestamp",
+    "source": "Source IP Address",
+    "category": "Attack Type",
+    "score": "Anomaly Scores"
+  }
+}

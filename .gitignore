@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+.env
+*.log
+*.db
+*.sqlite3
+.vscode/
+logs/
+*.log.*
+*.runlock
+*.db-shm
+*.db-wal
+/miniflow/

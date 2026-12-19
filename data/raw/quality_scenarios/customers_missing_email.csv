@@ -1,0 +1,2 @@
+customer_id,first_name,last_name,email,city,country,registration_date,status
+C_MISSING_EMAIL,Avery,Jordan,,Northport,Exampleland,2023-01-01,inactive
