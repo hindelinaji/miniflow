@@ -59,7 +59,7 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
  <button data-page="alerts">Alerts</button><button data-page="blocked">Blocked IPs</button><button data-page="tickets">Tickets</button>
 </div>
 <div class="actions subnav" data-nav-group="admin" role="navigation" aria-label="Admin and operations" hidden>
- <button data-page="events">Audit log</button><button data-page="logs">Task logs</button><button data-page="registry">Registry</button><button data-page="pools">Resource pools</button><button data-page="workers">Workers</button><button data-page="users">Users</button><button data-page="workspaces">Workspaces</button>
+ <button data-page="events">Audit log</button><button data-page="logs">Task logs</button><button data-page="registry">Registry</button><button data-page="pools">Resource pools</button>
 </div>
 <section id="dashboard" class="page active">
 <div class="page-title"><h1>MiniFlow dashboard</h1><span class="muted">Live · 3 s</span></div>
@@ -182,14 +182,11 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
 <section id="quality" class="page"><div class="page-title"><h1>Data quality</h1><button onclick="openWorkflows('quality')">Run quality checks</button></div><div class="section"><div class="table-wrap"><table id="qualityTable"></table></div></div></section>
 <section id="contracts" class="page"><div class="page-title"><h1>Data contracts</h1></div><div class="section"><div class="table-wrap"><table id="contractsTable"></table></div></div></section>
 <section id="metrics" class="page"><div class="page-title"><h1>Monitoring</h1></div><div class="section"><div class="table-wrap"><table id="metricsTable"></table></div></div></section>
-<section id="logs" class="page"><div class="page-title"><h1>Task logs</h1><div class="actions"><a href="/api/export/runs" target="_blank"><button>Export runs CSV</button></a></div></div><div class="section"><div class="table-wrap"><table id="logsTable"></table></div></div></section>
+<section id="logs" class="page"><div class="page-title"><h1>Task logs</h1><div class="actions"><a href="/api/export/logs" download="miniflow-task-logs.csv"><button>Download task logs CSV</button></a></div></div><div class="section"><div class="table-wrap"><table id="logsTable"></table></div></div></section>
 <section id="registry" class="page"><div class="page-title"><h1>Pipeline registry</h1></div><div class="section"><div class="table-wrap"><table id="registryTable"></table></div></div></section>
 <section id="pools" class="page"><div class="page-title"><h1>Resource pools</h1></div><div class="section"><h2>Pools</h2><div class="section-body"><div class="actions"><input id="poolName" placeholder="Pool name"><input id="poolCapacity" type="number" min="1" value="1"><button class="primary" onclick="createPool()">Create pool</button></div><div class="table-wrap"><table id="poolsTable"></table></div></div></div></section>
-<section id="workers" class="page"><div class="page-title"><h1>Workers</h1></div><div class="section"><h2>Worker state</h2><div class="section-body"><div class="actions"><input id="workerId" placeholder="Worker ID"><button class="primary" onclick="registerWorker()">Register worker</button></div><div id="workersSummary" role="status"></div></div></div></section>
 <section id="kafka" class="page"><div class="page-title"><h1>Kafka</h1></div><div class="section"><h2>Consumer</h2><div class="section-body"><div class="actions"><button id="kafkaStart" class="primary" onclick="startKafka()" disabled>Start consumer</button><button id="kafkaStop" onclick="stopKafka()" disabled>Stop consumer</button></div><div id="kafkaDetails" role="status">Loading Kafka status…</div></div></div></section>
 <section id="quarantine" class="page"><div class="page-title"><h1>Quarantine</h1></div><div class="section"><div class="table-wrap"><table id="quarantineTable"></table></div></div></section>
-<section id="users" class="page"><div class="page-title"><h1>Users</h1></div><div class="section"><h2>Accounts</h2><div class="section-body"><div class="actions"><input id="newUsername" placeholder="Username"><input id="newPassword" type="password" placeholder="At least 12 characters"><select id="newRole"><option>VIEWER</option><option>EDITOR</option><option>ADMIN</option><option>OWNER</option></select><button class="primary" onclick="createUser()">Create user</button></div><div class="table-wrap"><table id="usersTable"></table></div></div></div></section>
-<section id="workspaces" class="page"><div class="page-title"><h1>Workspaces</h1></div><div class="section"><h2>Workspace registry</h2><div class="section-body"><div class="actions"><input id="workspaceName" placeholder="Workspace name"><button class="primary" onclick="createWorkspace()">Create workspace</button></div><div class="table-wrap"><table id="workspacesTable"></table></div></div></div></section>
 </main>
 </div></div>
 <div id="toast" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;border-radius:8px;display:none"></div>
@@ -201,8 +198,7 @@ let datasetSelection=0,runDetailRequest=0,startingFeed=false;
 const startingPlaybooks=new Set();
 const changingPlaybooks=new Set();
 const pageGroups={metrics:'dashboard',batch:'workflows',kafka:'streaming',quarantine:'quality',lineage:'quality',
- contracts:'quality',blocked:'alerts',tickets:'alerts',events:'admin',logs:'admin',registry:'admin',pools:'admin',
- workers:'admin',users:'admin',workspaces:'admin'};
+ contracts:'quality',blocked:'alerts',tickets:'alerts',events:'admin',logs:'admin',registry:'admin',pools:'admin'};
 let olderHistoryRuns=[],historyHasMore=true,historyLoading=false;
 const selectedAlertPlaybooks=new Map();
 let pendingSimulatedAlertId=null;
@@ -952,10 +948,6 @@ async function loadManagementPage(){
   $('poolsTable').innerHTML='<tr><th>Name</th><th>Capacity</th><th>Description</th></tr>'+
    (result.pools||[]).map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+row.capacity+'</td><td>'+esc(row.description||'')+'</td></tr>').join('');
  }
- if(activePage==='workers'){
-  const result=await api('/api/workers');
-  $('workersSummary').textContent='Queue size: '+result.queue_size+'; workers: '+(result.workers||[]).length+'; occupied allocations: '+(result.allocations||[]).length;
- }
  if(activePage==='kafka'){
   const result=await api('/api/kafka?view=dashboard');
   const configured=result.status==='configured';
@@ -971,32 +963,10 @@ async function loadManagementPage(){
   $('quarantineTable').innerHTML='<tr><th>Dataset</th><th>Run</th><th>Row</th><th>Status</th><th>Validation errors</th></tr>'+
    ((result.quarantine||[]).map(row=>'<tr><td>'+esc(row.dataset_name||'—')+'</td><td>'+esc(row.run_id??'—')+'</td><td>'+esc(row.row_number??'—')+'</td><td>'+esc(row.resolution_status)+'</td><td>'+esc(quarantineReason(row.validation_errors))+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">No quarantined rows.</td></tr>');
  }
- if(activePage==='users'){
-  const result=await api('/api/users');
-  $('usersTable').innerHTML='<tr><th>Username</th><th>Role</th><th>Workspace</th><th>Active</th></tr>'+
-   (result.users||[]).map(row=>'<tr><td>'+esc(row.username)+'</td><td>'+esc(row.role)+'</td><td>'+esc(row.workspace_id||'')+'</td><td>'+row.active+'</td></tr>').join('');
- }
- if(activePage==='workspaces'){
-  const result=await api('/api/workspaces');
-  $('workspacesTable').innerHTML='<tr><th>Name</th><th>Created</th></tr>'+
-   (result.workspaces||[]).map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+esc(row.created_at)+'</td></tr>').join('');
- }
 }
 async function createPool(){
  const result=await post('/api/pools',{name:$('poolName').value,capacity:Number($('poolCapacity').value)});
  toast('Pool saved');await loadManagementPage();
-}
-async function registerWorker(){
- await post('/api/workers',{worker_id:$('workerId').value});
- toast('Worker registered');await loadManagementPage();
-}
-async function createUser(){
- await post('/api/users',{username:$('newUsername').value,password:$('newPassword').value,role:$('newRole').value});
- toast('User created');await loadManagementPage();
-}
-async function createWorkspace(){
- await post('/api/workspaces',{name:$('workspaceName').value});
- toast('Workspace created');await loadManagementPage();
 }
 async function startKafka(){
  try{await api('/api/kafka/start',{method:'POST',body:'{}'});toast('Kafka consumer started');await loadManagementPage()}
@@ -1035,7 +1005,7 @@ async function refresh(){
   if(activePage==='streaming')await loadStream();
   if(activePage==='history'){renderHistory();if(selectedRun)await renderRunDetail()}
   if(['blocked','tickets','events','lineage','quality','contracts','metrics','registry'].includes(activePage))renderTables();
-  if(['pools','workers','kafka','quarantine','users','workspaces'].includes(activePage))await loadManagementPage();
+  if(['pools','kafka','quarantine'].includes(activePage))await loadManagementPage();
   if(activePage==='batch')await loadBatch();
   if(activePage==='logs')await loadExecutionLogs();
   if(datasetRunId){

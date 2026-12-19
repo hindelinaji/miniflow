@@ -240,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
-    def _send(self, code, body, ctype="application/json"):
+    def _send(self, code, body, ctype="application/json", headers=None):
         if isinstance(body, bytes):
             data = body
         elif ctype.startswith("application/json"):
@@ -253,6 +253,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Cache-Control", "no-store")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         cookie = getattr(self, "_response_cookie", None)
         if cookie:
             self.send_header("Set-Cookie", cookie)
@@ -260,17 +262,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _csv_export(self, rows):
+    def _csv_export(self, rows, fieldnames=None, filename="miniflow-export.csv",
+                    utf8_bom=False):
         from io import StringIO
-        output = StringIO()
-        if rows:
-            writer = csv.DictWriter(output, fieldnames=rows[0].keys())
+        output = StringIO(newline="")
+        if utf8_bom:
+            output.write("\ufeff")
+        if rows or fieldnames:
+            writer = csv.DictWriter(
+                output, fieldnames=fieldnames or rows[0].keys(), extrasaction="ignore")
             writer.writeheader()
             for row in rows:
                 writer.writerow({key: "'" + value if isinstance(value, str) and
                                  value.lstrip().startswith(("=", "+", "-", "@")) else value
                                  for key, value in row.items()})
-        return self._send(200, output.getvalue(), "text/csv; charset=utf-8")
+        return self._send(
+            200, output.getvalue(), "text/csv; charset=utf-8",
+            {"Content-Disposition": f'attachment; filename="{filename}"'})
 
     def _error(self, code, message):
         self._send(code, {"error": message})
@@ -502,16 +510,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {
                     "dataset": public_dataset(dataset), "preview": preview})
         if path == "/api/export/runs":
-            return self._csv_export(ENGINE.state("history")["runs"])
+            return self._csv_export(
+                ENGINE.state("history")["runs"], filename="miniflow-runs.csv")
         if path == "/api/logs":
             rows = database.fetch_all("SELECT run_id,task,ts,level,msg FROM logs ORDER BY id DESC LIMIT 200")
             if query.get("view") == ["dashboard"]:
                 rows = dashboard_logs(rows)
             return self._send(200, {"logs": rows})
         if path == "/api/export/logs":
-            rows = database.fetch_all("SELECT run_id,task,ts,level,msg FROM logs "
+            rows = database.fetch_all("SELECT ts AS timestamp,run_id,task AS task_name,"
+                                      "level,msg AS message FROM logs "
                                       "ORDER BY id DESC LIMIT 2000")
-            return self._csv_export(rows)
+            return self._csv_export(
+                rows,
+                fieldnames=("timestamp", "run_id", "task_name", "level", "message"),
+                filename="miniflow-task-logs.csv",
+                utf8_bom=True)
         if path == "/metrics":
             metrics = ENGINE.run_metrics()
             lines = ["# HELP miniflow_runs_total Pipeline run count",

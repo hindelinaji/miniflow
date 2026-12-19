@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import os
 import sys
@@ -39,6 +41,28 @@ class ServerSmokeTests(unittest.TestCase):
         with urlopen(self.base_url + "/api/state", timeout=2) as response:
             self.assertEqual(response.status, 200)
             self.assertEqual(json.load(response), {"totals": {}, "runs": []})
+
+    def test_task_logs_csv_export_is_structured_and_downloadable(self):
+        rows = [{
+            "timestamp": "2026-12-19 02:00:00",
+            "run_id": 42,
+            "task_name": "normalize, validate",
+            "level": "INFO",
+            "message": "Processed 3 rows\nStatus: complete",
+        }]
+        with patch.object(app.database, "fetch_all", return_value=rows) as fetch_all:
+            with urlopen(self.base_url + "/api/export/logs", timeout=2) as response:
+                body = response.read()
+                self.assertEqual(response.headers["Content-Type"], "text/csv; charset=utf-8")
+                self.assertEqual(
+                    response.headers["Content-Disposition"],
+                    'attachment; filename="miniflow-task-logs.csv"')
+        fetch_all.assert_called_once()
+        self.assertTrue(body.startswith(b"\xef\xbb\xbf"))
+        records = csv.DictReader(io.StringIO(body.decode("utf-8-sig")))
+        self.assertEqual(
+            records.fieldnames, ["timestamp", "run_id", "task_name", "level", "message"])
+        self.assertEqual(next(records), {**rows[0], "run_id": str(rows[0]["run_id"])})
 
     def test_stop_playbook_pauses_automatic_replacement_until_resumed(self):
         import db
