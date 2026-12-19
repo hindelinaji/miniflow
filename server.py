@@ -708,12 +708,7 @@ class Handler(BaseHTTPRequestHandler):
                             f"{active['id']} is still running. Wait for it "
                             "to finish before starting another.")
                     try:
-                        params = {"dataset_id": parts[2]}
-                        for option in (
-                                "error_policy", "quality", "retry_errors_from",
-                                "incremental_field"):
-                            if option in body:
-                                params[option] = body[option]
+                        params = {**body, "dataset_id": parts[2]}
                         run_id = ENGINE.trigger("generic_ingest", params=params)
                     except MaxActiveRunsError:
                         active = ENGINE.active_run("generic_ingest")
@@ -828,7 +823,7 @@ class Handler(BaseHTTPRequestHandler):
                 pipeline = ENGINE.pipelines.get(body["pipeline"])
                 if not pipeline or pipeline.kind != "batch":
                     return self._error(404, "Unknown batch pipeline")
-                run_id = ENGINE.trigger(body["pipeline"], params=body.get("params", {}))
+                run_id = ENGINE.trigger(body["pipeline"], params=validate_json(body.get("params", {})))
                 return self._send(202, {"run_id": run_id})
             if path == "/api/batch/stop":
                 validate_json(body, ("run_id",))

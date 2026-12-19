@@ -42,6 +42,127 @@ class ServerSmokeTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertEqual(json.load(response), {"totals": {}, "runs": []})
 
+    def test_runtime_parameter_validation_rejects_without_creating_runs(self):
+        from engine import Engine
+        from pipelines import PIPELINES
+
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {
+                "DATABASE_URL": "sqlite:///" + (Path(folder) / "app.db").as_posix(),
+        }), patch.object(app.generic_data, "get_dataset", return_value={"id": "sales"}):
+            app.ENGINE = Engine(PIPELINES, start_scheduler=False)
+            try:
+                for route, payload, message in (
+                    ("/api/trigger", {"pipeline": "etl_cyber", "params": {
+                        "invented": 1, "rerun_of": 10}}, "Unknown parameters: invented, rerun_of"),
+                    ("/api/batch/start", {"pipeline": "backfill_selective"},
+                     "Missing parameter: days"),
+                    ("/api/batch/start", {"pipeline": "backfill_selective", "params": []},
+                     "JSON body must be an object"),
+                    ("/api/trigger", {"pipeline": "etl_cyber", "params": {"error_policy": "other"}},
+                     "error_policy must be one of"),
+                    ("/api/streams/start", {"params": {"batch_sze": 2}},
+                     "Unknown parameters: batch_sze"),
+                    ("/api/datasets/sales/ingest", {"incremental_feld": "updated_at"},
+                     "Unknown parameters: incremental_feld"),
+                ):
+                    with self.subTest(route=route, payload=payload):
+                        request = Request(self.base_url + route, data=json.dumps(payload).encode(),
+                                          headers={"Content-Type": "application/json"}, method="POST")
+                        with self.assertRaises(HTTPError) as error:
+                            urlopen(request, timeout=5)
+                        with error.exception as response:
+                            self.assertEqual(response.code, 400)
+                            self.assertIn(message, json.load(response)["error"])
+                self.assertEqual(app.ENGINE.run_history(), [])
+            finally:
+                app.ENGINE.shutdown()
+
+    @unittest.skipUnless(os.environ.get("MINIFLOW_TEST_BROWSER"),
+                         "Set MINIFLOW_TEST_BROWSER to test the Batch form with Chromium")
+    def test_batch_form_runs_parameterized_workflows(self):
+        from engine import Engine
+        from pipelines import PIPELINES
+        from playwright.sync_api import expect, sync_playwright
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.dict(os.environ, {
+                    "DATABASE_URL": "sqlite:///" + (root / "app.db").as_posix(),
+                    "WAREHOUSE_DATABASE_URL": "sqlite:///" + (root / "warehouse.db").as_posix(),
+                    "PROJECT_DIR": folder,
+                    "DATASET_PATH": str(ROOT / "data/raw/cybersecurity_attacks.csv"),
+                    "DATA_UPLOAD_DIR": str(root / "uploads"),
+            }), patch.object(app.generic_data, "UPLOAD_DIR", root / "uploads"):
+                app.ENGINE = Engine(PIPELINES, start_scheduler=False)
+                try:
+                    dataset, _ = app.generic_data.create_uploaded_dataset(
+                        "sales.csv", b"product,quantity\napples,4\n", "csv")
+                    with sync_playwright() as playwright:
+                        browser = playwright.chromium.launch(
+                            executable_path=os.environ["MINIFLOW_TEST_BROWSER"])
+                        page = browser.new_page()
+                        errors = []
+                        page.on("pageerror", lambda error: errors.append(str(error)))
+                        page.goto(self.base_url)
+
+                        def open_batch(pipeline):
+                            page.locator('nav button[data-page="workflows"]').click()
+                            page.locator('#workflows button[data-pipeline="' + pipeline + '"]').wait_for()
+                            page.locator('button[data-page="batch"]').click()
+                            page.locator("#batchPipelineSelect").select_option(pipeline)
+
+                        open_batch("backfill_selective")
+                        page.locator("#batchStart").click()
+                        expect(page.locator("#batchStatus")).to_contain_text("Missing parameter: days")
+                        page.locator("#batchParam_days").fill("2025-02-31")
+                        page.locator("#batchStart").click()
+                        expect(page.locator("#batchStatus")).to_contain_text("Enter valid dates")
+                        self.assertEqual(app.ENGINE.run_history(), [])
+
+                        for pipeline, fields, expected in (
+                            ("backfill_selective", {"days": "2025-01-01", "attack_type": "Reconnaissance"},
+                             {"days": ["2025-01-01"], "attack_type": "Reconnaissance"}),
+                            ("backfill_range", {"start": "2025-01-01", "end": "2025-01-02"},
+                             {"start": "2025-01-01", "end": "2025-01-02", "chunk_size": 3}),
+                            ("reprocess_selective", {"days": "2025-01-01, 2025-01-02"},
+                             {"days": ["2025-01-01", "2025-01-02"]}),
+                            ("generic_ingest", {"dataset_id": dataset["id"]}, {"dataset_id": dataset["id"]}),
+                            ("etl_cyber", {}, {"error_policy": "fail"}),
+                            ("elt_cyber", {}, {"error_policy": "fail"}),
+                        ):
+                            with self.subTest(pipeline=pipeline):
+                                open_batch(pipeline)
+                                for name, value in fields.items():
+                                    control = page.locator("#batchParam_" + name)
+                                    if name == "dataset_id":
+                                        control.select_option(value)
+                                    else:
+                                        if name == "attack_type":
+                                            page.locator("#batchOptional summary").click()
+                                        control.fill(value)
+                                with page.expect_response(lambda response: response.request.method == "POST"
+                                                          and response.url.endswith("/api/batch/start")) as reply:
+                                    page.locator("#batchStart").click()
+                                self.assertEqual(reply.value.status, 202, reply.value.text())
+                                run_id = reply.value.json()["run_id"]
+                                expect(page.locator("#runTitle")).to_contain_text(f"Run #{run_id} · {pipeline} · success",
+                                                                                 timeout=45000)
+                                self.assertGreater(page.locator("#graph .graph-node.success").count(), 0)
+                                stored = json.loads(app.ENGINE.run_detail(run_id)["run"]["params"])
+                                self.assertEqual({key: stored[key] for key in expected}, expected)
+
+                        page.locator('nav button[data-page="workflows"]').click()
+                        page.locator("#workflowSelect").select_option("generic_ingest")
+                        page.locator("#scheduleEnabled").check()
+                        expect(page.locator("#scheduleSave")).to_be_disabled()
+                        expect(page.locator("#scheduleRequirements")).to_contain_text("dataset_id")
+                        page.locator("#scheduleEnabled").uncheck()
+                        expect(page.locator("#scheduleSave")).to_be_enabled()
+                        self.assertEqual(errors, [])
+                        browser.close()
+                finally:
+                    app.ENGINE.shutdown()
+
     def test_task_logs_csv_export_is_structured_and_downloadable(self):
         rows = [{
             "timestamp": "2026-12-19 02:00:00",

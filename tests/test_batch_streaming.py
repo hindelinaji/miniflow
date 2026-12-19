@@ -1,7 +1,9 @@
 import csv
 import json
 import os
+import shutil
 import sqlite3
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +13,32 @@ from pipelines.batch.extract import extract
 from pipelines.streaming.event_processor import normalize_event, validate_event
 from pipelines.streaming.checkpoints import get_checkpoint
 import db
+
+
+class KafkaComposeTests(unittest.TestCase):
+    def test_kafka_compose_routes_each_advertised_listener(self):
+        docker = shutil.which("docker")
+        if not docker or subprocess.run(
+                [docker, "compose", "version"], capture_output=True, timeout=15).returncode:
+            self.skipTest("Docker Compose CLI is unavailable")
+        root = Path(__file__).resolve().parents[1]
+        config = subprocess.run(
+            [docker, "compose", "--env-file", ".env.example", "--profile", "kafka",
+             "config", "--format", "json"],
+            cwd=root, capture_output=True, text=True, timeout=15)
+        self.assertEqual(config.returncode, 0, config.stderr)
+        broker = json.loads(config.stdout)["services"]["kafka"]
+        command = broker["command"]
+        self.assertEqual(command[command.index("--kafka-addr") + 1],
+                         "internal://0.0.0.0:9092,external://0.0.0.0:19092")
+        self.assertEqual(command[command.index("--advertise-kafka-addr") + 1],
+                         "internal://kafka:9092,external://127.0.0.1:19092")
+        self.assertEqual([(port["host_ip"], str(port["published"]), port["target"])
+                          for port in broker["ports"]], [("127.0.0.1", "19092", 19092)])
+        self.assertEqual(broker["profiles"], ["kafka"])
+        self.assertTrue(any(volume["source"] == "kafka_data"
+                            and volume["target"] == "/var/lib/redpanda/data"
+                            for volume in broker["volumes"]))
 
 
 class BatchStreamingTests(unittest.TestCase):

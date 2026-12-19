@@ -6,9 +6,20 @@
 
 ## Docker
 
-    docker compose --profile kafka up -d kafka
+    docker compose --profile kafka config --quiet
+    docker compose --profile kafka up -d --wait kafka
 
-The Compose service is loopback-published on port 19092 and uses a persistent Kafka volume.
+Clients running on the host bootstrap at `127.0.0.1:19092` and receive that same address in broker metadata. Clients on the Compose network use `kafka:9092` for both bootstrap and metadata. The external listener is published on host loopback only.
+
+`docker compose up` applies the listener configuration to the service and reuses its Kafka data volume. Existing topics and consumer group offsets are stored in that volume. Use `docker compose --profile kafka stop kafka` to stop the broker while keeping its data.
+
+With the optional client installed, check the address advertised to the host before publishing a sample:
+
+```powershell
+python -B -c "from confluent_kafka.admin import AdminClient; m = AdminClient({'bootstrap.servers': '127.0.0.1:19092'}).list_topics(timeout=10); print([(b.host, b.port) for b in m.brokers.values()])"
+```
+
+The single broker should report `[('127.0.0.1', 19092)]`.
 
 ## Environment
 

@@ -106,10 +106,11 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
       <div class="form-grid">
         <label>Interval seconds <input id="scheduleInterval" type="number" min="0" step="1"></label>
         <label>Cron (UTC) <input id="scheduleCron" placeholder="0 * * * *"></label>
-        <label><input id="scheduleEnabled" type="checkbox"> Enabled</label>
+        <label><input id="scheduleEnabled" type="checkbox" onchange="updateScheduleAvailability()"> Enabled</label>
         <label><input id="schedulePaused" type="checkbox"> Paused</label>
       </div>
-      <button onclick="saveWorkflowSchedule()">Save schedule</button><p id="workflowMessage" role="status"></p>
+      <button id="scheduleSave" onclick="saveWorkflowSchedule()" aria-describedby="scheduleRequirements">Save schedule</button>
+      <p id="scheduleRequirements" class="muted" hidden></p><p id="workflowMessage" role="status"></p>
     </div></div>
     <div class="section"><h2>Pipeline configuration</h2><div class="section-body"><details class="advanced"><summary>Configure a pipeline from a template</summary>
       <div class="form-grid"><label>Name <input id="pipelineName" pattern="[a-z][a-z0-9_]{1,59}"></label>
@@ -125,7 +126,16 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
 <section id="batch" class="page">
   <div class="page-title"><h1>Batch management</h1></div>
   <div class="section"><h2>Batch pipelines</h2><div class="table-wrap"><table id="batchPipelinesTable"></table></div></div>
-  <div class="section"><h2>Execution controls</h2><div class="section-body"><div class="actions"><select id="batchPipelineSelect"></select><button class="primary" onclick="startBatch()">Start batch</button></div><p id="batchStatus" role="status" class="muted"></p></div></div>
+  <div class="section"><h2>Execution controls</h2><div class="section-body">
+    <form id="batchForm" onsubmit="startBatch(event)" novalidate>
+      <label>Pipeline <select id="batchPipelineSelect" onchange="selectBatchPipeline()"></select></label>
+      <div id="batchRequiredParams" class="form-grid"></div>
+      <details id="batchOptional" class="advanced" hidden><summary>Optional run parameters</summary>
+        <div id="batchOptionalParams" class="form-grid"></div>
+      </details>
+      <div class="actions"><button id="batchStart" class="primary" type="submit" disabled>Start batch</button></div>
+    </form><p id="batchStatus" role="status" class="muted"></p>
+  </div></div>
 </section>
 <section id="streaming" class="page">
   <div class="page-title"><h1>Streaming <span class="simulated">CSV replay</span></h1></div>
@@ -193,6 +203,7 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
 let workflowKind="all",refreshing=false,activePage="dashboard";
 let stateData=null,selectedRun=null,selectedTask=null,activeDataset=null,datasetRunId=null,datasetIngestStarting=false;
 let sampleCatalog=[],workflowDatasets=[],preferredWorkflowDataset='',openDatasetPipeline=false;
+let batchStarting=false;
 let datasetSelection=0,runDetailRequest=0,startingFeed=false;
 const startingPlaybooks=new Set();
 const changingPlaybooks=new Set();
@@ -230,7 +241,7 @@ function showPage(name,kind="all"){
  });
  document.querySelectorAll('[data-nav-group]').forEach(bar=>{bar.hidden=bar.dataset.navGroup!==group});
  if(name==='data'){loadDatasets();loadSampleDemos()}
- if(name==='workflows')loadWorkflowDatasets();
+ if(name==='workflows'||name==='batch')loadWorkflowDatasets();
  refresh();
 }
 function openWorkflows(kind){showPage("workflows",kind)}
@@ -772,20 +783,36 @@ async function loadWorkflowDatasets(){
   const result=await api('/api/datasets');
   workflowDatasets=result.datasets||[];
   if(activePage==='workflows')renderWorkflowDatasets();
- }catch(error){toast(error.message)}
+  if(activePage==='batch')renderBatchDatasets();
+ }catch(error){
+  if(activePage==='batch')$('batchStatus').textContent=error.message;
+  else toast(error.message);
+ }
 }
 function renderWorkflowDatasets(){
  const spec=selectedWorkflow()?.parameters?.dataset_id;
  $('workflowDatasetPicker').hidden=!spec;
  if(!spec)return;
- const select=$('workflowDataset'),previous=preferredWorkflowDataset||select.value;
+ const select=$('workflowDataset');
+ populateWorkflowDatasets(select,spec,preferredWorkflowDataset||select.value);
+ select.onchange=()=>{preferredWorkflowDataset=select.value};
+}
+function populateWorkflowDatasets(select,spec,previous=select.value){
  const matches=workflowDatasets.filter(dataset=>
   (!spec.formats||(spec.formats.includes(dataset.format)&&['upload','sample'].includes(dataset.source_kind)))&&
   (spec.required_columns||[]).every(column=>dataset.headers.includes(column)));
- select.replaceChildren(new Option(spec.required?'Choose a dataset':'Use the workflow’s default source',''),
+ select.replaceChildren(new Option(spec.required&&!('default' in spec)?'Choose a dataset':'Use the workflow’s default source',''),
   ...matches.map(dataset=>new Option(`${dataset.name} · ${dataset.format.toUpperCase()}`,dataset.id)));
  if(matches.some(dataset=>dataset.id===previous))select.value=previous;
- select.onchange=()=>{preferredWorkflowDataset=select.value};
+}
+function updateScheduleAvailability(){
+ const pipeline=selectedWorkflow();
+ const missing=Object.entries(pipeline?.parameters||{}).filter(([,spec])=>spec.required&&!('default' in spec))
+  .map(([name])=>name);
+ const hint=$('scheduleRequirements');
+ hint.hidden=!missing.length;
+ hint.textContent=missing.length?`To enable scheduling, save defaults for ${missing.join(', ')} in a pipeline template configuration.`:'';
+ $('scheduleSave').disabled=!pipeline||($('scheduleEnabled').checked&&Boolean(missing.length));
 }
 function selectWorkflow(){
  const pipeline=selectedWorkflow();
@@ -795,6 +822,7 @@ function selectWorkflow(){
  $('scheduleCron').value=pipeline.schedule?.cron||'';
  $('scheduleEnabled').checked=Boolean(pipeline.schedule?.enabled);
  $('schedulePaused').checked=Boolean(pipeline.schedule?.paused);
+ updateScheduleAvailability();
  $('workflowParameters').textContent=Object.entries(pipeline.parameters||{}).map(([name,spec])=>
   name+' ('+spec.type+(spec.required&&!('default' in spec)?', required':'')+')').join(', ');
  $('runParams').value='{}';
@@ -845,6 +873,7 @@ function renderWorkflows(){
  const pipeline=selectedWorkflow();
  $('workflowRun').disabled=!pipeline||Boolean(pipeline.active_run);
  $('workflowStop').disabled=!pipeline?.active_run;
+ updateScheduleAvailability();
 }
 async function workflowRequest(path,body){
  try{
@@ -862,7 +891,7 @@ async function runWorkflow(){
   const result=await workflowRequest('/api/trigger',{pipeline:pipeline.name,params});
   if(result?.run_id)openRun(result.run_id);
  }
- catch(error){toast(error.message)}
+ catch(error){$('workflowMessage').textContent=error.message;toast(error.message)}
 }
 function stopWorkflow(){
  const current=selectedWorkflow();
@@ -971,13 +1000,82 @@ async function loadBatch(){
  const rows=result.pipelines||[];
  $('batchPipelinesTable').innerHTML='<tr><th>Pipeline</th><th>Kind</th><th>Description</th></tr>'+
   rows.map(row=>'<tr><td>'+esc(row.name)+'</td><td>'+esc(row.kind||'batch')+'</td><td>'+esc(row.description||'')+'</td></tr>').join('');
- updateOptions($('batchPipelineSelect'),rows);
+ if(updateOptions($('batchPipelineSelect'),rows))selectBatchPipeline();
+ updateBatchStart();
 }
-async function startBatch(){
- const pipeline=$('batchPipelineSelect').value;
- if(!pipeline){$('batchStatus').textContent='No batch pipeline available.';return}
- const result=await post('/api/batch/start',{pipeline,params:{}});
- if(result?.run_id)$('batchStatus').textContent='Started run #'+result.run_id;
+function selectedBatchPipeline(){
+ return stateData?.pipelines.find(pipeline=>pipeline.name===$('batchPipelineSelect').value);
+}
+function renderBatchDatasets(){
+ const select=$('batchParam_dataset_id');
+ const spec=selectedBatchPipeline()?.parameters?.dataset_id;
+ if(select&&spec)populateWorkflowDatasets(select,spec);
+}
+function updateBatchStart(){
+ const pipeline=selectedBatchPipeline();
+ $('batchStart').disabled=batchStarting||!pipeline||Boolean(pipeline.active_run);
+}
+function selectBatchPipeline(){
+ const required=$('batchRequiredParams'),optional=$('batchOptionalParams');
+ required.replaceChildren();optional.replaceChildren();
+ $('batchStatus').textContent='';
+ const labels={dataset_id:'Input dataset',days:'Days (comma-separated)',start:'Start date',end:'End date'};
+ for(const [name,spec] of Object.entries(selectedBatchPipeline()?.parameters||{})){
+  const needed=Boolean(spec.required&&!('default' in spec));
+  const control=document.createElement(name==='dataset_id'||spec.allowed?'select':spec.type==='object'?'textarea':'input');
+  control.id='batchParam_'+name;
+  control.required=needed;
+  if(spec.allowed){
+   control.replaceChildren(new Option('default' in spec?`Default (${spec.default})`:'Choose an option',''),
+    ...spec.allowed.map(value=>new Option(String(value),String(value))));
+  }else if(control.tagName==='INPUT'){
+   if(name==='start'||name==='end')control.type='date';
+   if(spec.type==='int'||spec.type==='float'){
+    control.type='number';control.step=spec.type==='int'?'1':'any';
+    if(spec.range){control.min=spec.range[0];control.max=spec.range[1]}
+   }
+  }
+  if(control.tagName!=='SELECT')control.placeholder='default' in spec
+   ?(spec.type==='object'?JSON.stringify(spec.default):String(spec.default))
+   :name==='days'?'YYYY-MM-DD, YYYY-MM-DD':'';
+  const label=document.createElement('label');
+  label.append((labels[name]||name.replaceAll('_',' '))+(needed?' (required)':'')+(spec.type==='object'?' (JSON)':''),control);
+  (needed?required:optional).append(label);
+ }
+ $('batchOptional').hidden=!optional.childElementCount;
+ $('batchOptional').open=false;
+ renderBatchDatasets();updateBatchStart();
+}
+async function startBatch(event){
+ event.preventDefault();
+ const pipeline=selectedBatchPipeline();
+ if(batchStarting||!pipeline||pipeline.active_run)return;
+ batchStarting=true;updateBatchStart();
+ const status=$('batchStatus');
+ status.textContent='';
+ try{
+  const params={};
+  for(const [name,spec] of Object.entries(pipeline.parameters||{})){
+   const control=$('batchParam_'+name),value=control.value.trim();
+   if(control.validity.valueMissing||(!value&&control.required&&!control.validity.badInput))
+    throw new Error(`Missing parameter: ${name}`);
+   if(!control.validity.valid)throw new Error(`Enter a valid value for ${name}.`);
+   if(!value)continue;
+   if(name==='days'){
+    const days=value.split(',').map(day=>day.trim());
+    if(days.some(day=>!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||
+      new Date(day).toISOString().slice(0,10)!==day))throw new Error('Enter valid dates for days in YYYY-MM-DD format, separated by commas.');
+    params[name]=days;
+   }else if(spec.type==='int'||spec.type==='float')params[name]=Number(value);
+   else if(spec.type==='object')params[name]=parseParams(control.id);
+   else params[name]=value;
+  }
+  if(params.start&&params.end&&params.end<params.start)throw new Error('End date must be on or after the start date.');
+  const result=await api('/api/batch/start',{method:'POST',body:JSON.stringify({pipeline:pipeline.name,params})});
+  status.textContent='Started run #'+result.run_id;
+  openRun(result.run_id);
+ }catch(error){status.textContent=error.message}
+ finally{batchStarting=false;updateBatchStart()}
 }
 async function refresh(){
  if(refreshing)return;

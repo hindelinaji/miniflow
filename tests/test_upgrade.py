@@ -472,6 +472,26 @@ class UpgradeTests(unittest.TestCase):
         self.assertGreater(next_run, run_id)
         self.assertEqual(wait_run(next_run)["trigger"], "schedule")
 
+    def test_rerun_preserves_declared_parameters_and_internal_lineage(self):
+        original = self.engine.trigger("stream_cyber", params={"limit": 1, "interval": .05})
+        previous = wait_run(original)
+        self.assertEqual(previous["status"], "success")
+        db.execute("UPDATE runs SET params=? WHERE id=?", (
+            json.dumps({**json.loads(previous["params"]), "legacy_typo": True, "rerun_of": -1}),
+            original))
+        target = original
+        for offset in (1, 2):
+            result = self.engine.retry_execution(target)
+            current = wait_run(result["run_id"])
+            params = json.loads(current["params"])
+            self.assertEqual(current["status"], "success")
+            self.assertEqual(current["start_offset"], offset)
+            self.assertEqual(current["source_run_id"], target)
+            self.assertEqual(params["rerun_of"], target)
+            self.assertEqual(params["limit"], 1)
+            self.assertNotIn("legacy_typo", params)
+            target = result["run_id"]
+
     def test_upgrade_from_legacy_sqlite_preserves_records(self):
         for marked in (False, True):
             with self.subTest(version_one_marker=marked):

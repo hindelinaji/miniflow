@@ -306,11 +306,9 @@ class Engine:
             raise KeyError(name)
         pipeline = self.pipelines[name]
         validate_pipeline_registry({name: pipeline})
-        params = self.validate_params(pipeline, params or {})
-        dataset_spec = (pipeline.params or {}).get("dataset_id")
+        params = self.validate_params(pipeline, {} if params is None else params)
         if "dataset_id" in params:
-            if dataset_spec is None:
-                raise ValueError("This workflow does not accept an imported dataset")
+            dataset_spec = pipeline.params["dataset_id"]
             from generic_data import get_dataset
             dataset = get_dataset(params["dataset_id"])
             if not dataset:
@@ -333,6 +331,8 @@ class Engine:
                     signature = replay_source_signature(source)
             except OSError as exc:
                 raise RecoveryConflictError("Replay CSV is unavailable. Check the selected dataset or DATASET_PATH.") from exc
+        if trigger == "rerun" and source_run_id is not None:
+            params["rerun_of"] = source_run_id
         with self._trigger_lock:
             if self._shutdown.is_set():
                 raise RuntimeError("The engine is shutting down")
@@ -397,16 +397,17 @@ class Engine:
             raise KeyError("Run not found")
         if run["status"] not in ("success", "failed", "stopped"):
             raise RecoveryConflictError("Wait for the original run to finish")
-        kind = self.pipelines[run["pipeline"]].kind
+        pipeline = self.pipelines[run["pipeline"]]
+        kind = pipeline.kind
         if resume and kind != "stream":
             raise RecoveryConflictError("This workflow can only be rerun from the beginning")
-        params = json.loads(run["params"] or "{}")
-        params.pop("resume_failed_tasks", None)
+        # Old runs may contain ignored keys or engine-generated rerun metadata.
+        params = {key: value for key, value in json.loads(run["params"] or "{}").items()
+                  if key in (pipeline.params or {})}
         if resume:
             mode = RESUME
         else:
             mode = CONTINUE if kind == "stream" else FULL_RERUN
-            params["rerun_of"] = run_id
         result = self.trigger(run["pipeline"], trigger="resume" if resume else "rerun",
                               params=params, mode=mode, source_run_id=run_id)
         return {"run_id": result, "mode": mode}
@@ -432,8 +433,14 @@ class Engine:
         return {**params, "limit": remaining}
 
     def validate_params(self, pipeline, params, require_all=True):
+        if not isinstance(params, dict):
+            raise ValueError("Parameters must be an object")
+        specs = pipeline.params or {}
+        unknown = sorted(params.keys() - specs.keys())
+        if unknown:
+            raise ValueError("Unknown parameters: " + ", ".join(unknown))
         validated = dict(params)
-        for key, spec in (pipeline.params or {}).items():
+        for key, spec in specs.items():
             if key not in validated:
                 if "default" in spec:
                     validated[key] = spec["default"]

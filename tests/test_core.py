@@ -333,13 +333,17 @@ class CoreTests(unittest.TestCase):
         database.execute("DELETE FROM workspaces")
 
     def test_params_validation_range(self):
+        from dataclasses import replace
         from engine import Engine
+
         engine = Engine(PIPELINES, start_scheduler=False)
-        pipeline = PIPELINES["backfill_selective"]
-        pipeline.params = {"chunk_size": {"type": "int", "range": [1, 100],
-                                          "default": 3}}
+        pipeline = replace(PIPELINES["backfill_selective"], params={
+            "chunk_size": {"type": "int", "range": [1, 100], "default": 3},
+        })
         value = engine.validate_params(pipeline, {})
         self.assertEqual(value["chunk_size"], 3)
+        with self.assertRaisesRegex(ValueError, "chunk_size outside allowed range"):
+            engine.validate_params(pipeline, {"chunk_size": 101})
 
     def test_idempotent_blocked_ip_schema(self):
         from engine import init_db
