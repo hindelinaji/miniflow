@@ -141,6 +141,8 @@ textarea{display:block;width:100%;max-width:100%;min-height:4rem;margin:.35rem 0
   <div class="page-title"><h1>Streaming <span class="simulated">CSV replay</span></h1></div>
   <div class="section"><h2>Stream execution</h2><div class="section-body">
     <label>Pipeline <select id="streamSelect" onchange="loadStream()"></select></label>
+    <label>CSV dataset <select id="streamDataset" onchange="loadStream()"></select></label>
+    <p id="streamDatasetHint" class="muted">Only compatible imported CSVs are listed. A source change with an existing checkpoint requires replay from the beginning.</p>
     <details class="advanced"><summary>Replay options</summary>
     <div class="form-grid">
       <label>Seconds between batches <input type="number" min="0.05" value="0.5" step="0.05" id="streamInterval"></label>
@@ -934,12 +936,26 @@ async function loadStream(){
  const name=$('streamSelect').value;
  if(!name)return;
  try{
+  const sourceSelect=$('streamDataset'),previousDataset=sourceSelect.value;
+  const catalog=await api('/api/streaming/datasets');
+  const datasets=(catalog.datasets||[]).filter(dataset=>
+   dataset.format==='csv'&&dataset.status==='ready'&&
+   ['upload','sample'].includes(dataset.source_kind));
+  sourceSelect.replaceChildren(...(datasets.length
+   ?datasets.map(dataset=>new Option(`${dataset.name} · CSV`,dataset.id))
+   :[new Option('No compatible CSV datasets available','')]));
+  if(datasets.some(dataset=>dataset.id===previousDataset))sourceSelect.value=previousDataset;
+  $('streamDatasetHint').textContent=datasets.length
+   ?'Only CSVs with source IP, destination IP, attack type, severity, and anomaly or risk score fields are listed. Changing source may require Replay from beginning.'
+   :'No compatible imported CSV datasets found. Import a CSV with source IP, destination IP, attack type, severity, and an anomaly or risk score to start Streaming.';
   const stream=await api('/api/streams?view=dashboard&pipeline='+encodeURIComponent(name));
   if($('streamSelect').value!==name)return;
   const active=['queued','running','paused','stopping'].includes(stream.state);
-  $('streamStart').disabled=active||stream.migration_blocked;
+  const noCompatibleDataset=datasets.length===0;
+  sourceSelect.disabled=active||noCompatibleDataset;
+  $('streamStart').disabled=active||noCompatibleDataset||stream.migration_blocked;
   $('streamStart').textContent=stream.has_checkpoint?'Continue stream':'Start stream';
-  $('streamReplay').disabled=active;
+  $('streamReplay').disabled=active||noCompatibleDataset;
   $('streamStop').disabled=!active||stream.state==='stopping';
   $('streamPause').disabled=stream.state!=='running'||Boolean(stream.limit);
   $('streamResume').disabled=stream.state!=='paused';
@@ -954,12 +970,19 @@ async function loadStream(){
 }
 async function streamAction(action){
  const body={pipeline:$('streamSelect').value};
+ if((action==='start'||action==='replay')&&!$('streamDataset').value){
+  toast('No compatible CSV dataset is available. Import a compatible CSV first.');
+  return;
+ }
  if(action==='replay'){
   body.confirm=window.confirm('Replay '+body.pipeline+' from the beginning? The current checkpoint will be archived, and previous events will be retained.');
   if(!body.confirm)return;
  }
- if(action==='start'||action==='replay')body.params={interval:Number($('streamInterval').value),batch_size:Number($('streamBatch').value),
-  limit:Number($('streamLimit').value),auto_restart:$('streamRestart').checked};
+ if(action==='start'||action==='replay'){
+  body.params={interval:Number($('streamInterval').value),batch_size:Number($('streamBatch').value),
+   limit:Number($('streamLimit').value),auto_restart:$('streamRestart').checked};
+  body.params.dataset_id=$('streamDataset').value;
+ }
  const result=await post('/api/streams/'+action,body);
  if(result?.mode)toast((recoveryLabels[result.mode]||result.mode)+(result.run_id?' #'+result.run_id:''));
  await loadStream();refresh();

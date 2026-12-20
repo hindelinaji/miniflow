@@ -427,6 +427,16 @@ class Handler(BaseHTTPRequestHandler):
             pipelines = [p for p in ENGINE.pipeline_states()
                          if p.get("kind") == "stream"]
             return self._send(200, {"pipelines": pipelines})
+        if path == "/api/streaming/datasets":
+            datasets = [
+                item for item in generic_data.list_datasets()
+                if item["format"] == "csv"
+                and item["status"] == "ready"
+                and item["source_kind"] in ("upload", "sample")
+                and alert_stream.replay_headers_compatible(item.get("headers") or [])
+            ]
+            return self._send(200, {
+                "datasets": [public_dataset(item) for item in datasets]})
         if path == "/api/streaming/failed":
             rows = database.fetch_all(
                 "SELECT id,run_id,task,row_number,error,payload,created_at "

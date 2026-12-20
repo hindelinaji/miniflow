@@ -163,6 +163,78 @@ class ServerSmokeTests(unittest.TestCase):
                 finally:
                     app.ENGINE.shutdown()
 
+    @unittest.skipUnless(os.environ.get("MINIFLOW_TEST_BROWSER"),
+                         "Set MINIFLOW_TEST_BROWSER to test Streaming with Chromium")
+    def test_streaming_form_replays_an_uploaded_csv_dataset(self):
+        from engine import Engine
+        from pipelines import PIPELINES
+        from playwright.sync_api import expect, sync_playwright
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_data = (
+                "Timestamp,Source IP Address,Destination IP Address,Protocol,Attack Type,"
+                "Severity Level,Anomaly Scores\n"
+                "2026-01-01T00:00:00Z,192.0.2.10,192.0.2.20,TCP,Intrusion,High,90\n"
+            ).encode()
+            with patch.dict(os.environ, {
+                    "DATABASE_URL": "sqlite:///" + (root / "app.db").as_posix(),
+                    "WAREHOUSE_DATABASE_URL": "sqlite:///" + (root / "warehouse.db").as_posix(),
+                    "ASSETS_DATABASE_URL": "sqlite:///" + (root / "assets.db").as_posix(),
+                    "PROJECT_DIR": folder,
+                    "DATASET_PATH": "",
+                    "DATA_UPLOAD_DIR": str(root / "uploads"),
+            }), patch.object(app.generic_data, "UPLOAD_DIR", root / "uploads"):
+                app.ENGINE = Engine(PIPELINES, start_scheduler=False)
+                try:
+                    app.generic_data.create_uploaded_dataset(
+                        "creditcard.csv", b"Time,V1,Amount,Class\n0,1.2,12.5,1\n", "csv")
+                    with sync_playwright() as playwright:
+                        browser = playwright.chromium.launch(
+                            executable_path=os.environ["MINIFLOW_TEST_BROWSER"])
+                        page = browser.new_page()
+                        page.goto(self.base_url)
+                        page.locator('nav button[data-page="streaming"]').click()
+                        source = page.locator("#streamDataset")
+                        expect(source).to_contain_text(
+                            "No compatible CSV datasets available")
+                        expect(source).not_to_contain_text("Configured default CSV")
+                        expect(page.locator("#streamStart")).to_be_disabled()
+                        expect(page.locator("#streamReplay")).to_be_disabled()
+
+                        dataset, _ = app.generic_data.create_uploaded_dataset(
+                            "streaming.csv", csv_data, "csv")
+                        page.reload()
+                        page.locator('nav button[data-page="streaming"]').click()
+                        expect(source).to_contain_text("streaming.csv")
+                        expect(source).not_to_contain_text("creditcard.csv")
+                        expect(source).not_to_contain_text("Configured default CSV")
+                        source.select_option(dataset["id"])
+                        page.locator("#streamLimit").fill("1")
+                        expect(page.locator("#streamStart")).to_be_enabled()
+                        with page.expect_response(
+                                lambda response: response.request.method == "POST"
+                                and response.url.endswith("/api/streams/start")) as reply:
+                            page.locator("#streamStart").click()
+                        self.assertEqual(reply.value.status, 202, reply.value.text())
+                        run_id = reply.value.json()["run_id"]
+                        deadline = time.time() + 15
+                        detail = None
+                        while time.time() < deadline:
+                            detail = app.ENGINE.run_detail(run_id)
+                            if detail["run"]["status"] in ("success", "failed", "stopped"):
+                                break
+                            time.sleep(0.05)
+                        self.assertEqual(detail["run"]["status"], "success", detail["run"])
+                        self.assertEqual(
+                            json.loads(detail["run"]["params"])["dataset_id"], dataset["id"])
+                        self.assertEqual(app.database.fetch_one(
+                            "SELECT COUNT(*) AS n FROM stream_events WHERE run_id=?",
+                            (run_id,))["n"], 1)
+                        browser.close()
+                finally:
+                    app.ENGINE.shutdown()
+
     def test_task_logs_csv_export_is_structured_and_downloadable(self):
         rows = [{
             "timestamp": "2026-12-19 02:00:00",
@@ -348,6 +420,34 @@ class ServerSmokeTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 400)
         with error.exception:
             self.assertIn("between 1 and 200", json.load(error.exception)["error"])
+
+    def test_streaming_dataset_endpoint_lists_only_compatible_csv_sources(self):
+        datasets = [
+            {"id": "valid", "name": "alerts.csv", "format": "csv",
+             "source_kind": "upload", "status": "ready", "row_count": 1,
+             "headers": ["source_ip", "destination_ip", "event_type", "severity",
+                         "risk_score"], "source_uri": "private/path"},
+            {"id": "creditcard", "name": "creditcard.csv", "format": "csv",
+             "source_kind": "upload", "status": "ready", "row_count": 10,
+             "headers": ["Time", "V1", "Amount", "Class"], "source_uri": "private/path"},
+            {"id": "json", "name": "alerts.json", "format": "json",
+             "source_kind": "upload", "status": "ready", "row_count": 1,
+             "headers": ["source_ip", "destination_ip", "event_type", "severity",
+                         "risk_score"]},
+            {"id": "workflow", "name": "output.csv", "format": "csv",
+             "source_kind": "workflow", "status": "ready", "row_count": 1,
+             "headers": ["source_ip", "destination_ip", "event_type", "severity",
+                         "risk_score"]},
+        ]
+        with patch.object(app.generic_data, "list_datasets", return_value=datasets):
+            with urlopen(self.base_url + "/api/streaming/datasets", timeout=2) as response:
+                body = json.load(response)
+        self.assertEqual([dataset["id"] for dataset in body["datasets"]], ["valid"])
+        self.assertNotIn("source_uri", body["datasets"][0])
+        with patch.object(app.generic_data, "list_datasets", return_value=[datasets[1]]):
+            with urlopen(self.base_url + "/api/streaming/datasets", timeout=2) as response:
+                body = json.load(response)
+        self.assertEqual(body["datasets"], [])
 
     def test_kafka_dashboard_summary_includes_live_consumer_diagnostics(self):
         class Connection:

@@ -175,6 +175,22 @@ class UpgradeTests(unittest.TestCase):
         self.assertEqual(wait_run(run_id)["status"], "success")
         self.assertEqual(restarted.stream_state()["producer_offset"], saved + 2)
 
+    def test_stream_replays_an_uploaded_csv_dataset(self):
+        uploaded, _ = generic_data.create_uploaded_dataset(
+            "uploaded-stream.csv",
+            ("Timestamp,Source IP Address,Destination IP Address,Protocol,Attack Type,"
+             "Severity Level,Anomaly Scores\n"
+             "2026-01-03T00:00:00Z,192.0.2.30,192.0.2.40,TCP,Intrusion,High,91\n").encode(),
+            "csv")
+        run_id = self.engine.trigger("stream_cyber", params={
+            "dataset_id": uploaded["id"], "limit": 1, "batch_size": 1, "interval": 0.05})
+        self.assertEqual(wait_run(run_id)["status"], "success")
+        detail = self.engine.run_detail(run_id)
+        self.assertEqual(json.loads(detail["run"]["params"])["dataset_id"], uploaded["id"])
+        self.assertEqual(db.fetch_one(
+            "SELECT src_ip FROM stream_events WHERE run_id=?", (run_id,)),
+            {"src_ip": "192.0.2.30"})
+
     def test_stream_failed_state_and_restart_after_interruption(self):
         self.csv.write_text("bad_header\nnot an event\n", encoding="utf-8")
         run_id = self.engine.trigger("stream_cyber", params={"limit": 1})

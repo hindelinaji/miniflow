@@ -42,6 +42,10 @@ def _has_required_fields(headers):
     return required and any(fields[name] is not None for name in ("anomaly", "risk_score"))
 
 
+def replay_headers_compatible(headers):
+    return _has_required_fields(headers)
+
+
 def _normalize_severity(value):
     severity = str(value).strip()
     common = {"high": "High", "medium": "Medium", "moderate": "Medium",
@@ -53,7 +57,7 @@ def _normalize_severity(value):
 def validate_replay_source(path):
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        if not _has_required_fields(reader.fieldnames or ()):
+        if not replay_headers_compatible(reader.fieldnames or ()):
             raise ValueError("The replay CSV is missing required columns")
         if next(reader, None) is None:
             raise ValueError("The replay CSV has no records")
