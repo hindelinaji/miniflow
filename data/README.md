@@ -91,19 +91,21 @@ python -B -c "from pipelines.batch.extract import extract; print([len(c) for c i
 
 ## CSV Replay and streaming
 
-Set `DATASET_PATH` to the compatibility CSV before starting MiniFlow, as in
-the ETL/ELT setup. Trigger a finite replay through the existing Streaming DAG:
-
-```powershell
-$body = '{"pipeline":"stream_cyber","params":{"limit":10,"batch_size":2,"interval":0.05}}'
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8090/api/trigger -ContentType 'application/json' -Body $body
-```
+For dashboard replay, upload `raw/cybersecurity_attacks.csv` (or another
+compatible CSV) through **Data import**, then open **Streaming → CSV Replay**.
+Select the imported dataset and use **stream_cyber** to start or replay it.
+The selector lists only ready CSVs with source IP, destination IP, attack type,
+severity, and an anomaly or risk score. The generic `raw/cyber_events.csv`
+does not include an anomaly/risk score, so it is not eligible for CSV Replay.
+If there is no compatible imported CSV, Start/Replay remain disabled; the
+dashboard does not fall back to a configured default CSV.
 
 The engine writes event state and checkpoint offsets to its configured
-database. For checkpoint continuity, keep the same source file and database.
-Use the dashboard's Streaming view to pause/resume a continuous run or stop
-it. The JSONL event file is intended for the modular normalizer/Kafka producer,
-not the existing CSV Replay pipeline.
+database. For checkpoint continuity, keep the same imported source and
+database. Use the dashboard's Streaming view to pause/unpause a continuous run
+or stop it. The JSONL event file is intended for the modular normalizer/Kafka
+producer, not the existing CSV Replay pipeline. For Kafka consumer setup and
+sample message publishing, see [`docs/KAFKA_SETUP.md`](../docs/KAFKA_SETUP.md).
 
 ## Kafka
 

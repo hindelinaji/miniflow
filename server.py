@@ -390,7 +390,9 @@ class Handler(BaseHTTPRequestHandler):
             if KAFKA_CONSUMER:
                 status.update(KAFKA_CONSUMER.status())
             if query.get("view") == ["dashboard"]:
-                return self._send(200, kafka_summary(status))
+                summary = kafka_summary(status)
+                summary.pop("last_error", None)
+                return self._send(200, summary)
             return self._send(200, status)
         if path == "/api/kafka/dlq":
             rows = database.fetch_all(

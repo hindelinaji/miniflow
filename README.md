@@ -53,7 +53,7 @@ Copy any retained upload files separately and keep the saved paths usable. Back 
 |---|---|
 | Dashboard | View persisted pipeline execution totals, success/failure/running/pending counts, completed-run success rate, task status counts, recent task executions, and status charts. |
 | Pipelines and Batch processing | Inspect DAG dependencies, configure a named pipeline from a built-in template, run it with JSON parameters, stop it, and manage its schedule. Template defaults and overrides for task retries, timeouts, and priorities persist in the database. DAG definitions live in pipelines.py. |
-| Streaming | Start a continuous CSV replay or a finite micro-batch. Inspect offsets, checkpoint generation, record counts, throughput, and health. Pause and unpause a continuous run. Continue from a committed checkpoint or confirm a replay from the beginning. An interrupted continuous stream can optionally resume at startup. |
+| Streaming | Run CSV Replay with the `stream_cyber` pipeline. The dashboard lists only ready, compatible imported/sample CSV datasets; it requires source IP, destination IP, attack type, severity, and an anomaly or risk score. Select a dataset to start or continue from its checkpoint, or confirm a replay from the beginning. If no compatible dataset is available, the list is empty and Start/Replay are disabled. The dashboard does not offer an implicit configured-default CSV. |
 | ETL and ELT | ETL extracts and transforms in Python, validates, and upserts the warehouse. ELT extracts, upserts raw rows, and rebuilds the clean SQL table. Files are scoped by database and run. The Lineage view shows recorded edges. |
 | Data import | Upload CSV/JSON, connect a public REST JSON source, or register a known database table. Map fields, choose identity columns before the first ingest, and configure rules. **Run a workflow on this dataset** opens the pipeline picker with the selected dataset. Generic ingestion accepts every catalog source. ETL, ELT, CSV quality checks, and stream replay accept compatible uploaded or sample CSV files. |
 | Data quality | Run legacy null and duplicate checks or pass field-level checks with quality. Generic ingestion, ETL, and ELT can stop on invalid input or quarantine it and continue. |
@@ -61,7 +61,15 @@ Copy any retained upload files separately and keep the saved paths usable. Back 
 | Alerts and Playbooks | Replay CSV alerts with the live feed or simulate an alert; its matching playbook is selected automatically. Alert, overview, and ticket views display severity and risk, with a baseline risk estimate when source data omits it ([details](docs/SOC_SOAR.md)). Stop cancels the active run and pauses automatic dispatch for that playbook until resumed; manual runs remain available. Firewall/blocking, isolation, reputation, and notification actions are simulations. |
 | Execution history | Filter and inspect runs, dependencies, task statuses, timings, record counts and attempts. Rerun a batch or playbook, continue a stream, or resume an eligible interrupted stream. Technical logs and task output are available through the API. |
 | Overview and Admin / Operations | Monitoring is grouped under Overview. Audit, task activity, registry, resource pools, workers, user accounts, and workspaces are under Admin / Operations. `/api/metrics` returns JSON and `/metrics` provides Prometheus exposition. |
-| Streaming and Kafka | Start and stop CSV replay or the optional Kafka consumer. The dashboard shows status, record counts, and recent activity. Kafka broker details, stored events, and rejected payloads are available through the diagnostic APIs. |
+| Kafka (under Streaming) | The optional consumer listens to the configured topic; starting it does not produce messages. Publish sample events from the Kafka screen or use another producer. The screen shows connection state, accepted/rejected counts, recent activity, and events. See [Kafka setup](docs/KAFKA_SETUP.md). |
+
+### Using CSV Replay
+
+1. In **Data import**, upload a CSV and wait until its status is **ready**.
+2. Open **Streaming → CSV Replay** and select that dataset. Only compatible CSVs appear; files such as `creditcard.csv` without the required alert fields are excluded.
+3. Use **Start stream** to continue from the saved checkpoint, or **Replay from beginning** to archive the existing checkpoint and start at offset zero.
+
+The required CSV fields are source IP, destination IP, attack type, severity, and at least one anomaly-score or risk-score field. If no compatible imported dataset exists, the selector reports that none are available and disables Start/Replay until one is imported. Checkpoints are tied to the selected source; use Replay from beginning when intentionally switching sources.
 
 ### Ingestion identity and quality
 
