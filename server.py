@@ -173,6 +173,17 @@ def dashboard_logs(logs):
     return visible
 
 
+def public_quality_rows(rows):
+    """Expose a concise, path-safe task failure reason with each quality check."""
+    visible = []
+    for row in rows:
+        item = dict(row)
+        error = item.pop("task_error", None)
+        item["cause"] = dashboard_error(error) if error else None
+        visible.append(item)
+    return visible
+
+
 def dashboard_run_detail(detail):
     run = detail["run"]
     run_fields = ("id", "pipeline", "status", "category", "recovery_mode", "source_run_id",
@@ -317,7 +328,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, HTML, "text/html; charset=utf-8")
         if path == "/api/state":
             view = query.get("view", [None])[0]
-            return self._send(200, ENGINE.state(view) if view else ENGINE.state())
+            state = ENGINE.state(view) if view else ENGINE.state()
+            if "quality" in state:
+                state["quality"] = public_quality_rows(state["quality"])
+            return self._send(200, state)
         if path == "/api/alerts":
             return self._send(200, {
                 "alerts": ENGINE.alerts(
@@ -452,7 +466,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/lineage":
             return self._send(200, {"lineage": ENGINE.lineage()})
         if path == "/api/quality":
-            return self._send(200, {"quality": ENGINE.quality_checks()})
+            return self._send(200, {
+                "quality": public_quality_rows(ENGINE.quality_checks())})
         if path == "/api/metrics":
             return self._send(200, ENGINE.run_metrics())
         if path == "/api/registry":

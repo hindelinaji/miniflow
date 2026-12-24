@@ -742,6 +742,43 @@ def generic_ingest(ctx):
                      batch_size=ctx["batch_size"])
 
 
+def generic_prepare_dataset(ctx):
+    """Check the selected catalog dataset before the ingestion task starts."""
+    import generic_data
+    dataset_id = ctx["params"]["dataset_id"]
+    dataset = generic_data.get_dataset(dataset_id)
+    if not dataset:
+        raise ValueError("Dataset not found")
+    if dataset["format"] not in {"csv", "json"}:
+        raise ValueError("Unsupported dataset format")
+    if dataset["source_kind"] not in {"upload", "sample", "rest", "database"}:
+        raise ValueError("Unsupported dataset source")
+    ctx["log"](
+        f"Prepared dataset {dataset['name']} ({dataset['source_kind']} "
+        f"{dataset['format']}, {len(dataset['headers'])} columns)")
+    return {"dataset_id": dataset_id, "dataset_name": dataset["name"],
+            "dataset_format": dataset["format"],
+            "dataset_source": dataset["source_kind"]}
+
+
+def generic_summarize_ingestion(ctx):
+    """Report persisted ingestion counts for the current run."""
+    row = database.fetch_one(
+        "SELECT processed,successful,failed,status FROM dataset_ingestions "
+        "WHERE run_id=?", (ctx["run_id"],))
+    if not row:
+        raise ValueError("Ingestion summary was not recorded")
+    summary = {"processed": int(row["processed"] or 0),
+               "accepted": int(row["successful"] or 0),
+               "rejected": int(row["failed"] or 0),
+               "status": row["status"]}
+    ctx["log"](
+        "Ingestion summary: "
+        f"{summary['processed']} examined, {summary['accepted']} accepted, "
+        f"{summary['rejected']} rejected")
+    return summary
+
+
 def sample_customers_orders_etl(ctx):
     import sample_demos
     return sample_demos.run_customers_orders_etl(ctx)
@@ -828,8 +865,12 @@ PIPELINES = {p.name: p for p in [
                  "auto_restart": {"type": "bool", "default": False},
                  "quality": {"type": "object", "default": {}},
              }),
-    Pipeline("generic_ingest", "Ingest CSV, JSON, or REST JSON datasets",
-             [Task("ingest_dataset", generic_ingest, timeout=3600)],
+     Pipeline("generic_ingest", "Prepare, ingest, and summarize CSV, JSON, or REST JSON datasets",
+              [Task("ingest_dataset", generic_ingest, timeout=3600,
+                    depends_on=["prepare_dataset"]),
+               Task("prepare_dataset", generic_prepare_dataset),
+               Task("summarize_ingestion", generic_summarize_ingestion,
+                    depends_on=["ingest_dataset"])],
              every_s=0, kind="batch", params={
                  "dataset_id": {"type": "str", "required": True},
                  "error_policy": {"type": "str", "default": "fail", "allowed": ["fail", "continue"]},

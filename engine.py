@@ -1282,8 +1282,10 @@ class Engine:
                    fetch="all")
 
     def quality_checks(self):
-        return sql("SELECT * FROM data_quality ORDER BY id DESC LIMIT 200",
-                   fetch="all")
+        return sql(
+            "SELECT q.*,t.error AS task_error FROM data_quality q "
+            "LEFT JOIN task_runs t ON t.run_id=q.run_id AND t.task=q.task "
+            "ORDER BY q.id DESC LIMIT 200", fetch="all")
 
     def run_metrics(self):
         statuses = {}

@@ -723,11 +723,11 @@ class ServerSmokeTests(unittest.TestCase):
                 self.assertEqual(summary["latest_run"]["id"], run_id)
                 self.assertEqual(summary["latest_run"]["status"], "success")
                 task_dashboard = app.ENGINE.state()["dashboard"]
-                self.assertEqual(task_dashboard["task_total"], 1)
-                self.assertEqual(task_dashboard["task_success"], 1)
+                self.assertEqual(task_dashboard["task_total"], 3)
+                self.assertEqual(task_dashboard["task_success"], 3)
                 self.assertEqual(task_dashboard["task_failed"], 0)
                 self.assertEqual(
-                    task_dashboard["task_statuses"], {"success": 1})
+                    task_dashboard["task_statuses"], {"success": 3})
                 self.assertEqual(
                     task_dashboard["latest_task_executions"][0]["task"],
                     "ingest_dataset")
